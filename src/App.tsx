@@ -871,6 +871,10 @@ export default function App() {
                   setPhase('result')
                 }}
               />
+              {/* 첫 화면에 정책 링크 — 구글·카카오·네이버 로그인 앱 심사에서 확인함 */}
+              <p className="legal-links">
+                <a href="/privacy.html">{t('개인정보처리방침')}</a> · <a href="/terms.html">{t('이용약관')}</a>
+              </p>
             </>
           )}
         </main>

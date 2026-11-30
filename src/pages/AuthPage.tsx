@@ -525,6 +525,16 @@ function SignupForm({ onCancel, onDone }: { onCancel: () => void; onDone: (email
             />
             {t('이용약관 및 개인정보 수집·이용에 동의합니다. (필수)')}
           </label>
+          {/* 새 탭으로 — 입력하던 가입 양식이 사라지지 않게 */}
+          <p className="legal-links">
+            <a href="/terms.html" target="_blank" rel="noopener">
+              {t('이용약관')}
+            </a>{' '}
+            ·{' '}
+            <a href="/privacy.html" target="_blank" rel="noopener">
+              {t('개인정보처리방침')}
+            </a>
+          </p>
           <p className={errors.agree ? 'field-error' : 'hint'}>
             {errors.agree ?? t('체크박스에 체크해야 회원가입이 가능합니다.')}
           </p>

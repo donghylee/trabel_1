@@ -78,6 +78,8 @@ button, input, select { font: inherit; color: inherit; }
 
 .muted { color: var(--muted); }
 .hint { color: var(--muted); font-size: 14px; }
+.legal-links { margin: 0; color: var(--muted); font-size: 13px; }
+.legal-links a { color: inherit; }
 .error { color: var(--error); }
 .notice {
   padding: 14px 16px;
