@@ -14,6 +14,7 @@ import {
 } from '../lib/place'
 import { nearbyKindIcons, rankNearby, toPlace } from '../lib/recommend'
 import { mealLabels } from '../lib/schedule'
+import type { Tip } from '../lib/tips'
 import { STAY_OPTIONS, formatDuration, toHHMM, toMinutes } from '../lib/time'
 import { formatDistance, formatFare, modeIcons, modeLabels, pathStyles, recommendedOption } from '../lib/travel'
 import { PaceFields } from './steps/TimeStep'
@@ -42,6 +43,8 @@ type Props = {
   places: Place[]
   schedule: Schedule
   adjustments: Adjustment[]
+  /** 방문 팁 (추천 시간대·먼 곳·많이 걷는 날·근처 장소) — 편집할 때만 보여 줌 */
+  tips?: Tip[]
   isCustomOrder: boolean
   mealChoices: MealChoices
   title: string
@@ -191,6 +194,7 @@ export default function ScheduleView({
   places,
   schedule,
   adjustments,
+  tips = [],
   isCustomOrder,
   mealChoices,
   title,
@@ -421,6 +425,39 @@ export default function ScheduleView({
         return t('{name} 일정에서 빼기', { name: placeName(a.placeId) })
       case 'extendEnd':
         return t('종료 시각을 {time}까지 늦추기', { time: a.endTime })
+      case 'reorder':
+        return t('순서 바꾸기')
+    }
+  }
+
+  /** 팁 한 줄의 문장과 버튼 (버튼이 없으면 안내만) */
+  function tipLine(tip: Tip): { text: string; button?: { label: string; onClick: () => void } } {
+    switch (tip.kind) {
+      case 'time': {
+        const evening = tip.best.when === 'evening'
+        const text = t(evening ? '{name}: {time} 이후에 가면 좋아요 ({reason})' : '{name}: {time} 전에 가면 좋아요 ({reason})', {
+          name: tip.place.name,
+          time: tip.best.time,
+          reason: t(tip.best.reason),
+        })
+        const fix = tip.fix
+        return {
+          text,
+          button: fix && editor && { label: evening ? t('저녁으로 옮기기') : t('앞으로 옮기기'), onClick: () => editor.onApply(fix) },
+        }
+      }
+      case 'far':
+        return {
+          text: t('{name}: 이 장소 때문에 이동이 {d} 늘어요.', { name: tip.place.name, d: formatDuration(tip.minutes) }),
+          button: editor && { label: t('일정에서 빼기'), onClick: () => editor.onApply(tip.fix) },
+        }
+      case 'walk':
+        return { text: t('오늘 걷는 거리가 {d}예요. 일부 구간은 대중교통이나 택시를 타 보세요.', { d: formatDistance(tip.meters) }) }
+      case 'nearby':
+        return {
+          text: t('{near} 근처에 {name}도 있어요 (도보 {n}분).', { near: tip.near.name, name: tip.place.name, n: tip.walkMinutes }),
+          button: editor && { label: t('+ 일정에 추가'), onClick: () => editor.onAddPlace(tip.place) },
+        }
     }
   }
 
@@ -526,6 +563,24 @@ export default function ScheduleView({
                 </div>
               )}
             </div>
+          )}
+
+          {editor && tips.length > 0 && (
+            <ul className="tips" aria-label={t('방문 팁')}>
+              {tips.map((tip) => {
+                const { text, button } = tipLine(tip)
+                return (
+                  <li key={text}>
+                    <span>💡 {text}</span>
+                    {button && (
+                      <button type="button" className="btn small" onClick={button.onClick}>
+                        {button.label}
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           )}
 
           {editor && (

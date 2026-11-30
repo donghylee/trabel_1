@@ -307,6 +307,8 @@ export function applyAdjustment(
       }
     case 'extendEnd':
       return { input: { ...input, endTime: adjustment.endTime }, order }
+    case 'reorder':
+      return { input, order: adjustment.order }
   }
 }
 

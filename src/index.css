@@ -260,6 +260,13 @@ button, input, select { font: inherit; color: inherit; }
   font-size: 14px;
 }
 .adjustments { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 방문 팁 — 한 줄에 문장과 버튼, 좁으면 버튼이 아래로 */
+.tips {
+  list-style: none; margin: 0; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--accent-soft);
+  display: flex; flex-direction: column; gap: 8px; font-size: 14px;
+}
+.tips li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .order-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* 이동 구간 세로선이 번호 원의 한가운데를 지나도록 줄 안의 자리를 변수로 (아래 .timeline-move의 margin-left 계산) */

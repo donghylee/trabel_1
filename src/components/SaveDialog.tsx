@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { tripTitle } from '../data/catalog'
+import { placesOf, tripTitle } from '../data/catalog'
 import { t } from '../i18n'
 import { nextDayNumber, type SaveTarget } from '../lib/storage'
+import { closedOn } from '../lib/tips'
 import { serverEnabled } from '../services/supabase'
-import type { Country, SavedTrip } from '../types'
+import type { Country, Place, SavedTrip } from '../types'
 
 type Props = {
   country: Country
@@ -12,6 +13,8 @@ type Props = {
   /** 저장된 일정을 고치는 중이면 그 여행·일차를 기본으로 */
   defaultTripId: string | null
   defaultDayNumber: number | null
+  /** 이 일정에서 들르는 장소 — 그 날 쉬는 곳이 있으면 알려 줌 */
+  stops: Place[]
   onCancel: () => void
   onSave: (target: SaveTarget, dayNumber: number) => void
 }
@@ -24,7 +27,7 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export default function SaveDialog({ country, trips, defaultTripId, defaultDayNumber, onCancel, onSave }: Props) {
+export default function SaveDialog({ country, trips, defaultTripId, defaultDayNumber, stops, onCancel, onSave }: Props) {
   const initialTrip = trips.find((trip) => trip.id === defaultTripId) ?? null
   const [mode, setMode] = useState<'new' | 'existing'>(initialTrip ? 'existing' : 'new')
   const [name, setName] = useState(t('{country} 여행', { country: country.name }))
@@ -36,6 +39,8 @@ export default function SaveDialog({ country, trips, defaultTripId, defaultDayNu
   const [startDate, setStartDate] = useState(initialTrip ? (initialTrip.startDate ?? '') : today())
 
   const overwrites = !!selectedTrip?.days.some((d) => d.dayNumber === dayNumber)
+  // 날짜 칸은 서버가 있을 때만 보이므로 그때만 확인
+  const closed = serverEnabled ? closedOn(stops, placesOf(country), startDate, dayNumber - 1) : []
   const canSave = mode === 'new' ? name.trim().length > 0 : !!selectedTrip
 
   function changeTrip(id: string) {
@@ -131,6 +136,11 @@ export default function SaveDialog({ country, trips, defaultTripId, defaultDayNu
             <input className="text-input" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             <span className="hint">{t('날짜를 넣으면 일정마다 10분 전에 알림을 보내 드려요. (계정 설정에서 알림을 켠 기기)')}</span>
           </label>
+        )}
+        {closed.length > 0 && (
+          <p className="hint error">
+            ⚠️ {t('{n}일차는 쉬는 날인 곳이 있어요: {names}', { n: dayNumber, names: closed.map((p) => p.name).join(', ') })}
+          </p>
         )}
 
         <div className="wizard-nav">

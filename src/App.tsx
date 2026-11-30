@@ -22,6 +22,7 @@ import { askConfirm } from './lib/confirm'
 import { dayColor } from './lib/dayColors'
 import { t, useI18n } from './i18n'
 import { applyAdjustment, buildSchedule, suggestAdjustments } from './lib/schedule'
+import { scheduleTips } from './lib/tips'
 import { loadSession, logOut, watchSession, type SessionUser } from './lib/auth'
 import { openConversation } from './lib/messages'
 import { disablePush, syncPush } from './lib/push'
@@ -290,7 +291,8 @@ export default function App() {
   const result = useMemo(() => {
     if (phase !== 'result' || !country) return null
     // 선택한 id를 찾을 장소 목록: 기본 추천 장소 + 검색·주변 추천으로 추가한 곳
-    const places = [...placesOf(country), ...input.customPlaces]
+    const catalog = placesOf(country)
+    const places = [...catalog, ...input.customPlaces]
     const order = customOrder ?? undefined
     const schedule = buildSchedule(input, places, country.currency, order, mealChoices, mealSlots, realLegs.legs)
     const adjustments = suggestAdjustments(
@@ -303,7 +305,8 @@ export default function App() {
       mealSlots,
       realLegs.legs,
     )
-    return { places, schedule, adjustments }
+    const tips = scheduleTips(input, places, country.currency, schedule, customOrder, catalog, mealChoices, mealSlots, realLegs.legs)
+    return { places, schedule, adjustments, tips }
   }, [phase, input, country, customOrder, mealChoices, mealSlots, realLegs.legs])
 
   const routeFetch = useFetchRealLegs(country, result?.schedule, realLegs.legs, realLegs.add)
@@ -740,6 +743,7 @@ export default function App() {
               places={result.places}
               schedule={result.schedule}
               adjustments={result.adjustments}
+              tips={result.tips}
               isCustomOrder={customOrder !== null}
               mealChoices={mealChoices}
               title={scheduleTitle}
@@ -924,6 +928,7 @@ export default function App() {
           trips={trips.filter((t) => t.countryCode === country.code)}
           defaultTripId={editing?.tripId ?? null}
           defaultDayNumber={editing?.dayNumber ?? null}
+          stops={result?.schedule.items.flatMap((it) => (it.kind === 'visit' ? [it.place] : [])) ?? []}
           onCancel={() => setSaveOpen(false)}
           onSave={save}
         />

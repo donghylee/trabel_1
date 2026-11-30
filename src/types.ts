@@ -136,6 +136,8 @@ export type Adjustment =
   | { kind: 'reduceStay'; placeId: string; stayMinutes: number }
   | { kind: 'remove'; placeId: string }
   | { kind: 'extendEnd'; endTime: string }
+  /** 방문 순서를 통째로 바꾸기 (방문 팁의 [저녁으로 옮기기] 등) */
+  | { kind: 'reorder'; order: string[] }
 
 export type NearbyKind = 'restaurant' | 'cafe' | 'attraction'
 

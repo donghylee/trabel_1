@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "i18n:check": "node scripts/check-i18n.mjs",
     "schedule:check": "node scripts/check-schedule.mjs",
+    "tips:check": "node scripts/check-tips.mjs",
     "reminders:check": "node scripts/check-reminders.mjs"
   },
   "dependencies": {
