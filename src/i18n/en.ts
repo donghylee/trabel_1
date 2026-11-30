@@ -233,6 +233,8 @@ export const en: Record<string, string> = {
   '회원가입': 'Sign up',
   '중복 확인': 'Check',
   '이용약관 및 개인정보 수집·이용에 동의합니다. (필수)': 'I agree to the Terms of Service and the collection and use of personal information. (required)',
+  '이용약관': 'Terms of Service',
+  '개인정보처리방침': 'Privacy Policy',
   '로그인으로 돌아가기': 'Back to log in',
   '비밀번호 찾기': 'Forgot password',
   '비밀번호 변경': 'Change password',
