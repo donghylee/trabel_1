@@ -957,6 +957,9 @@ body:has(.drag-ghost) { cursor: grabbing; }
 .icon-choice:hover { border-color: var(--border-strong); }
 .icon-choice.selected { border-color: var(--strong); box-shadow: inset 0 0 0 1px var(--strong); }
 .icon-upload { align-self: flex-start; cursor: pointer; }
+.icon-editor-head { display: flex; align-items: center; gap: 8px; }
+.icon-toggle { min-width: 32px; padding: 2px 8px; line-height: 1.2; }
+.icon-choices { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 480px) {
   .icon-grid { grid-template-columns: repeat(4, 1fr); }
 }
