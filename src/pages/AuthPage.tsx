@@ -7,6 +7,7 @@ import NotifySettingsPanel from '../components/NotifySettingsPanel'
 import { UserIcon } from '../components/UserIcon'
 import {
   DEFAULT_ICON,
+  agreeTerms,
   chooseNickname,
   deleteAccount,
   isNicknameTaken,
@@ -240,9 +241,123 @@ function SocialLogin() {
   )
 }
 
-/** 소셜 가입 직후 한 번: 임시 닉네임(여행자…) 대신 쓸 닉네임을 정함 */
-export function NicknameSetup({ user, onDone }: { user: SessionUser; onDone: (user: SessionUser) => void }) {
+type SignupStep = 'consent' | 'profile' | 'notify'
+
+const SIGNUP_STEP_LABELS: Record<SignupStep, string> = { consent: '약관 동의', profile: '프로필', notify: '알림' }
+
+/**
+ * 소셜 가입 3단계 — ① 약관 동의(필수) → ② 닉네임·아이콘(닉네임 필수) → ③ 알림(건너뛰기 가능).
+ * 이미 닉네임을 정한 소셜 회원이 약관에만 동의하지 않았으면 ①만. 단계마다 서버에 바로 저장하고, 끝나면 onDone.
+ */
+export function SocialSignup({ user, onDone }: { user: SessionUser; onDone: (user: SessionUser) => void }) {
+  // 처음 열 때 정한 단계 — 진행하면서 needs… 값이 바뀌어도 그대로
+  const [steps] = useState<SignupStep[]>(() => [
+    ...(user.needsConsent ? (['consent'] as const) : []),
+    ...(user.needsNickname ? (['profile', 'notify'] as const) : []),
+  ])
+  const [index, setIndex] = useState(0)
+  // 단계마다 저장한 최신 로그인 정보 — 헤더는 다 끝난 뒤 한 번에 바꿈
+  const [current, setCurrent] = useState(user)
+  const step = steps[index]
+
+  function advance(next: SessionUser) {
+    if (index + 1 < steps.length) {
+      setCurrent(next)
+      setIndex(index + 1)
+    } else onDone(next)
+  }
+
+  return (
+    <section className="wizard auth-card">
+      {steps.length > 1 && (
+        <ol className="stepper">
+          {steps.map((s, i) => (
+            <li key={s} className={i === index ? 'active' : i < index ? 'done' : ''}>
+              {t(SIGNUP_STEP_LABELS[s])}
+            </li>
+          ))}
+        </ol>
+      )}
+      {step === 'consent' && <ConsentStep user={current} onNext={advance} />}
+      {step === 'profile' && <ProfileStep user={current} onNext={advance} />}
+      {step === 'notify' && <NotifyStep user={current} onNext={advance} />}
+    </section>
+  )
+}
+
+const CONSENTS = [
+  { key: 'age', label: '만 14세 이상입니다.' },
+  { key: 'terms', label: '이용약관에 동의합니다.', href: '/terms.html' },
+  { key: 'privacy', label: '개인정보 수집·이용에 동의합니다.', href: '/privacy.html' },
+] as const
+
+/** ① 약관 동의 — 셋 다 필수, [모두 동의]로 한 번에 */
+function ConsentStep({ user, onNext }: { user: SessionUser; onNext: (user: SessionUser) => void }) {
+  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const all = CONSENTS.every((c) => checked[c.key])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!all) return setError(t('필수 항목에 모두 동의해야 가입할 수 있어요.'))
+    setBusy(true)
+    const next = await agreeTerms(user)
+    setBusy(false)
+    if (!next) return setError(t(SAVE_FAILED))
+    onNext(next)
+  }
+
+  return (
+    <form className="signup-form" onSubmit={submit} noValidate>
+      <h2 className="wizard-title">{t('약관 동의')}</h2>
+      <p className="notice">{t('PLAN:J를 쓰려면 아래 항목에 동의해 주세요.')}</p>
+      <div className={`signup-agree ${error ? 'invalid' : ''}`}>
+        <label className="consent-all">
+          <input
+            type="checkbox"
+            checked={all}
+            onChange={(e) => {
+              setChecked(Object.fromEntries(CONSENTS.map((c) => [c.key, e.target.checked])))
+              setError(null)
+            }}
+          />
+          {t('모두 동의합니다.')}
+        </label>
+        {CONSENTS.map((c) => (
+          <label key={c.key}>
+            <input
+              type="checkbox"
+              checked={!!checked[c.key]}
+              onChange={(e) => {
+                setChecked({ ...checked, [c.key]: e.target.checked })
+                setError(null)
+              }}
+            />
+            {t('(필수)')} {t(c.label)}
+            {'href' in c && (
+              // 새 탭으로 — 진행 중인 가입 화면이 사라지지 않게
+              <a className="consent-link" href={c.href} target="_blank" rel="noopener">
+                {t('보기')}
+              </a>
+            )}
+          </label>
+        ))}
+        {error && <p className="field-error">{error}</p>}
+      </div>
+      <div className="wizard-nav">
+        <button type="submit" className="btn primary" disabled={busy}>
+          {t('다음')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** ② 닉네임(필수)과 프로필 아이콘 — 임시 닉네임(여행자…) 대신 쓸 이름 */
+function ProfileStep({ user, onNext }: { user: SessionUser; onNext: (user: SessionUser) => void }) {
   const [nickname, setNickname] = useState('')
+  const [icon, setIcon] = useState(user.icon || DEFAULT_ICON)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -256,43 +371,83 @@ export function NicknameSetup({ user, onDone }: { user: SessionUser; onDone: (us
       setBusy(false)
       return setError(t('이미 사용 중인 닉네임입니다.'))
     }
-    const next = await chooseNickname(user, value)
-    setBusy(false)
+    const named = await chooseNickname(user, value)
     // 확인한 사이 같은 닉네임이 생기면 서버의 고유 규칙이 막음
-    if (!next) return setError(t('저장하지 못했습니다. 다른 닉네임으로 다시 시도해 주세요.'))
-    onDone(next)
+    if (!named) {
+      setBusy(false)
+      return setError(t('저장하지 못했습니다. 다른 닉네임으로 다시 시도해 주세요.'))
+    }
+    // 아이콘은 못 저장해도 가입은 이어 감 — 계정 설정에서 다시 바꿀 수 있음
+    const next = icon !== (user.icon || DEFAULT_ICON) ? ((await updateIcon(named, icon)) ?? named) : named
+    setBusy(false)
+    onNext(next)
   }
 
   return (
-    <section className="wizard auth-card">
-      <h2 className="wizard-title">{t('닉네임 정하기')}</h2>
+    <form className="signup-form" onSubmit={submit} noValidate>
+      <h2 className="wizard-title">{t('프로필 만들기')}</h2>
       <p className="notice">{t('PLAN:J에서 쓸 닉네임을 정해 주세요. 글과 메시지에 이 이름이 보여요.')}</p>
-      <form className="signup-form" onSubmit={submit} noValidate>
-        <div className="signup-field">
-          <label htmlFor="setup-nickname">{t('닉네임')}</label>
-          <input
-            id="setup-nickname"
-            className={`auth-input ${error ? 'invalid' : ''}`}
-            autoComplete="nickname"
-            maxLength={30}
-            placeholder={t('닉네임')}
-            value={nickname}
-            onChange={(e) => {
-              setNickname(e.target.value)
-              setError(null)
-            }}
-            aria-invalid={!!error}
-            autoFocus
-          />
-          {error ? <p className="field-error">{error}</p> : <p className="hint">{t('나중에 계정 설정에서 바꿀 수 있어요.')}</p>}
+      <div className="signup-field">
+        <label htmlFor="setup-nickname">{t('닉네임')}</label>
+        <input
+          id="setup-nickname"
+          className={`auth-input ${error ? 'invalid' : ''}`}
+          autoComplete="nickname"
+          maxLength={30}
+          placeholder={t('닉네임')}
+          value={nickname}
+          onChange={(e) => {
+            setNickname(e.target.value)
+            setError(null)
+          }}
+          aria-invalid={!!error}
+          autoFocus
+        />
+        {error ? <p className="field-error">{error}</p> : <p className="hint">{t('나중에 계정 설정에서 바꿀 수 있어요.')}</p>}
+      </div>
+      <div className="signup-field">
+        <label>{t('프로필 아이콘')}</label>
+        <div className="icon-grid" role="radiogroup" aria-label={t('프로필 아이콘')}>
+          {ICON_CHOICES.map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              role="radio"
+              aria-checked={icon === choice}
+              className={`icon-choice ${icon === choice ? 'selected' : ''}`}
+              onClick={() => setIcon(choice)}
+            >
+              {choice}
+            </button>
+          ))}
         </div>
-        <div className="wizard-nav">
-          <button type="submit" className="btn primary" disabled={busy}>
-            {t('시작하기')}
-          </button>
-        </div>
-      </form>
-    </section>
+      </div>
+      <div className="wizard-nav">
+        <button type="submit" className="btn primary" disabled={busy}>
+          {t('다음')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** ③ 알림 — 계정 설정과 같은 알림 설정, 건너뛸 수 있음 */
+function NotifyStep({ user, onNext }: { user: SessionUser; onNext: (user: SessionUser) => void }) {
+  return (
+    <div className="signup-form">
+      {/* 제목 '알림 설정'은 NotifySettingsPanel이 보여 줌 — 여기서는 단계 제목만 */}
+      <h2 className="wizard-title">{t('알림 받기')}</h2>
+      <p className="notice">{t('여행 일정·좋아요·메시지 알림을 받을지 정해 주세요. 나중에 계정 설정에서 바꿀 수 있어요.')}</p>
+      <NotifySettingsPanel user={user} />
+      <div className="wizard-nav">
+        <button type="button" className="btn" onClick={() => onNext(user)}>
+          {t('건너뛰기')}
+        </button>
+        <button type="button" className="btn primary" onClick={() => onNext(user)}>
+          {t('시작하기')}
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -641,7 +796,7 @@ function SignupForm({ onCancel, onDone }: { onCancel: () => void; onDone: (email
                 setErrors((er) => ({ ...er, agree: undefined }))
               }}
             />
-            {t('이용약관 및 개인정보 수집·이용에 동의합니다. (필수)')}
+            {t('만 14세 이상이며, 이용약관 및 개인정보 수집·이용에 동의합니다. (필수)')}
           </label>
           {/* 새 탭으로 — 입력하던 가입 양식이 사라지지 않게 */}
           <p className="legal-links">

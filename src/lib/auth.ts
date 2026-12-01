@@ -18,9 +18,18 @@ const SESSION_KEY = 'trip-route-planner:session:v1'
 type LocalUser = { id: string; nickname: string; email: string; passwordHash: string; createdAt: string; icon?: string }
 /**
  * id는 계정 고유 번호 (서버: Supabase 사용자 uuid, 브라우저 저장: 가입할 때 만든 값) — 여행 주인·글쓴이 표시에 씀.
- * social: 구글·카카오로 가입한 계정 (비밀번호가 없음). needsNickname: 소셜 가입 직후라 닉네임을 아직 정하지 않음
+ * social: 구글·카카오·네이버로 가입한 계정 (비밀번호가 없음). needsNickname: 소셜 가입 직후라 닉네임을 아직 정하지 않음.
+ * needsConsent: 소셜 가입자가 약관(만 14세·이용약관·개인정보)에 아직 동의하지 않음
  */
-export type SessionUser = { id: string; nickname: string; email: string; icon?: string; social?: boolean; needsNickname?: boolean }
+export type SessionUser = {
+  id: string
+  nickname: string
+  email: string
+  icon?: string
+  social?: boolean
+  needsNickname?: boolean
+  needsConsent?: boolean
+}
 
 export const DEFAULT_ICON = '🙂'
 
@@ -64,12 +73,12 @@ function saveSession(session: SessionUser | null) {
 
 // ── 서버(Supabase) ──────────────────────────────────────────────
 
-type Profile = { id: string; nickname: string; icon: string | null; nickname_set?: boolean }
+type Profile = { id: string; nickname: string; icon: string | null; nickname_set?: boolean; terms_agreed_at?: string | null }
 
 /** provider: 가입한 방법 (Supabase app_metadata.provider — 'email', 'google', 'kakao') */
 async function loadProfile(userId: string, email: string, provider = 'email'): Promise<SessionUser | null> {
   if (!supabase) return null
-  // '*': nickname_set 열(migrations/010)을 아직 만들지 않은 서버에서도 오류 없이 읽히게
+  // '*': nickname_set·terms_agreed_at 열(migrations/010·011)을 아직 만들지 않은 서버에서도 오류 없이 읽히게
   const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>()
   if (!data) return null
   const social = provider !== 'email'
@@ -80,6 +89,8 @@ async function loadProfile(userId: string, email: string, provider = 'email'): P
     icon: data.icon ?? undefined,
     ...(social && { social }),
     ...(data.nickname_set === false && { needsNickname: true }),
+    // 열이 없으면(011 실행 전) undefined라 묻지 않음
+    ...(data.terms_agreed_at === null && { needsConsent: true }),
   }
 }
 
@@ -245,6 +256,16 @@ export async function socialLogIn(provider: SocialProvider): Promise<string | nu
   }
   const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } })
   return error ? t('로그인 화면을 열지 못했습니다. 잠시 후 다시 시도해 주세요.') : null
+}
+
+/** 소셜 가입자의 약관 동의를 서버에 남김 (agree_terms, migrations/011). 실패하면 null */
+export async function agreeTerms(session: SessionUser): Promise<SessionUser | null> {
+  if (!supabase) return null
+  const { error } = await supabase.rpc('agree_terms')
+  if (error) return null
+  const next = { ...session, needsConsent: false }
+  saveSession(next)
+  return next
 }
 
 /** 소셜 가입 뒤 처음 닉네임 정하기. 저장에 실패하면(같은 닉네임이 먼저 생긴 경우 포함) null */
