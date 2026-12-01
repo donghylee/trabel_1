@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import logo from './assets/logo.png'
 import logoDark from './assets/logo-dark.png'
-import AuthPage, { NicknameSetup } from './pages/AuthPage'
+import AuthPage, { SocialSignup } from './pages/AuthPage'
 import { UserIcon } from './components/UserIcon'
 import CommunityPage from './pages/CommunityPage'
 import ConfirmHost from './components/ConfirmDialog'
@@ -636,10 +636,10 @@ export default function App() {
         </div>
       </header>
 
-      {user?.needsNickname ? (
-        // 소셜 가입 직후: 임시 닉네임으로 글·메시지를 쓰지 않게 닉네임부터 정함
+      {user?.needsNickname || user?.needsConsent ? (
+        // 소셜 가입 직후: 약관 동의·닉네임부터 (임시 닉네임으로 글·메시지를 쓰지 않게)
         <main className="app-main">
-          <NicknameSetup user={user} onDone={setUser} />
+          <SocialSignup user={user} onDone={setUser} />
         </main>
       ) : view === 'community' ? (
         <main className="app-main">

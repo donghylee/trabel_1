@@ -85,6 +85,8 @@ button, input, select { font: inherit; color: inherit; }
 .social-login { display: grid; grid-template-columns: 1fr auto 1fr; row-gap: 8px; margin-top: 16px; }
 .social-login > * { grid-column: 1 / -1; }
 .social-divider { margin: 0; text-align: center; color: var(--muted); font-size: 13px; }
+/* 로그인 화면의 이용약관·개인정보처리방침 링크만 가운데 (다른 곳의 .legal-links는 그대로) */
+.social-login .legal-links { text-align: center; }
 .social-btn { width: 100%; display: grid; grid-template-columns: subgrid; align-items: center; }
 .social-label { grid-column: 2; display: inline-flex; align-items: center; gap: 8px; }
 .social-icon { width: 20px; height: 20px; flex: none; border-radius: 4px; }
@@ -897,6 +899,9 @@ body:has(.drag-ghost) { cursor: grabbing; }
 .signup-agree label { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .signup-agree input { width: 18px; height: 18px; accent-color: var(--strong); }
 .signup-agree .hint { font-size: 12px; }
+/* 소셜 가입 약관 동의: [모두 동의] 아래 구분선, [보기]는 오른쪽 끝 */
+.signup-agree .consent-all { font-weight: 600; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.consent-link { margin-left: auto; font-size: 13px; color: var(--muted); }
 
 /* 마이페이지 탭 ▾ 메뉴 */
 .tab-menu { position: relative; display: flex; align-items: stretch; border-bottom: 3px solid transparent; }

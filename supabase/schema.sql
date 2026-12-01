@@ -11,6 +11,7 @@ create table if not exists public.profiles (
   nickname text not null unique,
   icon text,                              -- 이모지 한 글자 또는 사진 주소
   nickname_set boolean not null default true, -- false: 소셜 가입 직후 임시 닉네임 — 첫 로그인 때 정하게 함
+  terms_agreed_at timestamptz,            -- 만 14세·이용약관·개인정보(필수)에 동의한 시각, null이면 동의 전 (소셜 가입은 첫 로그인 때)
   created_at timestamptz not null default now(),
   -- 지금 앱의 가입 규칙과 맞춤: 빈칸 없이 30자 이내
   constraint username_format check (username !~ '\s' and char_length(username) between 1 and 30),
@@ -21,8 +22,9 @@ create table if not exists public.profiles (
 create unique index if not exists profiles_username_ci on public.profiles (lower(username));
 create unique index if not exists profiles_nickname_ci on public.profiles (lower(nickname));
 
--- 테이블을 예전에 만들었으면 새 열을 붙임 (migrations/010_social_login.sql)
+-- 테이블을 예전에 만들었으면 새 열을 붙임 (migrations/010_social_login.sql, 011_signup_consent.sql)
 alter table public.profiles add column if not exists nickname_set boolean not null default true;
+alter table public.profiles add column if not exists terms_agreed_at timestamptz;
 
 -- 가입하면 profiles 줄을 자동으로 만듦 (이메일 가입: 앱이 options.data 에 username·nickname 을 넘김,
 -- 구글·카카오 가입: 넘기는 값이 없어 임시 닉네임 '여행자 + 계정 번호 앞 12자리'로 만들고 첫 로그인 때 정하게 함)
@@ -33,20 +35,36 @@ security definer set search_path = public
 as $$
 declare
   tag text := left(replace(new.id::text, '-', ''), 12);
-  -- 소셜 제공자가 넘기는 이름은 겹칠 수 있어 쓰지 않음 — 이메일 가입만 앱이 확인한 닉네임을 씀
-  by_email boolean := coalesce(new.raw_app_meta_data ->> 'provider', 'email') = 'email';
+  -- 소셜 제공자가 넘기는 이름은 겹칠 수 있어 쓰지 않음 — 이메일 가입만 앱이 확인한 닉네임을 씀.
+  -- 네이버 계정(functions/naver-auth)은 provider가 'email'로 들어올 수 있어 로그인 주소로 가려냄
+  by_email boolean := coalesce(new.raw_app_meta_data ->> 'provider', 'email') = 'email'
+    and coalesce(new.email, '') not like '%@naver.invalid';
 begin
-  insert into public.profiles (id, username, nickname, icon, nickname_set)
+  insert into public.profiles (id, username, nickname, icon, nickname_set, terms_agreed_at)
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'username', 'u_' || tag),
     case when by_email then new.raw_user_meta_data ->> 'nickname' else '여행자' || tag end,
     new.raw_user_meta_data ->> 'icon',
-    by_email
+    by_email,
+    -- 이메일 가입은 가입 양식에서 동의함, 소셜 가입은 첫 로그인 때 agree_terms()로
+    case when by_email then now() end
   );
   return new;
 end;
 $$;
+
+-- 소셜 가입자의 약관 동의 시각을 서버 시계로 남김 (migrations/011_signup_consent.sql)
+create or replace function public.agree_terms()
+returns timestamptz
+language sql
+security invoker
+set search_path = ''
+as $$
+  update public.profiles set terms_agreed_at = now() where id = auth.uid() returning terms_agreed_at;
+$$;
+revoke all on function public.agree_terms() from public, anon;
+grant execute on function public.agree_terms() to authenticated;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
