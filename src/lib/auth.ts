@@ -3,6 +3,8 @@
 // - 키가 없으면 지금처럼 이 브라우저(localStorage)에만 보관 (비밀번호는 SHA-256 해시로만 저장)
 // 화면은 이 파일의 함수만 부르므로 어느 쪽이든 똑같이 동작한다.
 
+import type { User } from '@supabase/supabase-js'
+import { config } from '../config'
 import { t } from '../i18n'
 import { createRecoveryClient, supabase } from '../services/supabase'
 import type { DmUser } from '../types'
@@ -14,8 +16,11 @@ const SESSION_KEY = 'trip-route-planner:session:v1'
 
 // 프로필 아이콘: 이모지 한 글자, 또는 올린 사진(작게 줄인 data URL). 없으면 기본 아이콘
 type LocalUser = { id: string; nickname: string; email: string; passwordHash: string; createdAt: string; icon?: string }
-/** id는 계정 고유 번호 (서버: Supabase 사용자 uuid, 브라우저 저장: 가입할 때 만든 값) — 여행 주인·글쓴이 표시에 씀 */
-export type SessionUser = { id: string; nickname: string; email: string; icon?: string }
+/**
+ * id는 계정 고유 번호 (서버: Supabase 사용자 uuid, 브라우저 저장: 가입할 때 만든 값) — 여행 주인·글쓴이 표시에 씀.
+ * social: 구글·카카오로 가입한 계정 (비밀번호가 없음). needsNickname: 소셜 가입 직후라 닉네임을 아직 정하지 않음
+ */
+export type SessionUser = { id: string; nickname: string; email: string; icon?: string; social?: boolean; needsNickname?: boolean }
 
 export const DEFAULT_ICON = '🙂'
 
@@ -59,12 +64,23 @@ function saveSession(session: SessionUser | null) {
 
 // ── 서버(Supabase) ──────────────────────────────────────────────
 
-type Profile = { id: string; nickname: string; icon: string | null }
+type Profile = { id: string; nickname: string; icon: string | null; nickname_set?: boolean }
 
-async function loadProfile(userId: string, email: string): Promise<SessionUser | null> {
+/** provider: 가입한 방법 (Supabase app_metadata.provider — 'email', 'google', 'kakao') */
+async function loadProfile(userId: string, email: string, provider = 'email'): Promise<SessionUser | null> {
   if (!supabase) return null
-  const { data } = await supabase.from('profiles').select('id, nickname, icon').eq('id', userId).maybeSingle<Profile>()
-  return data ? { id: data.id, nickname: data.nickname, email, icon: data.icon ?? undefined } : null
+  // '*': nickname_set 열(migrations/010)을 아직 만들지 않은 서버에서도 오류 없이 읽히게
+  const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>()
+  if (!data) return null
+  const social = provider !== 'email'
+  return {
+    id: data.id,
+    nickname: data.nickname,
+    email,
+    icon: data.icon ?? undefined,
+    ...(social && { social }),
+    ...(data.nickname_set === false && { needsNickname: true }),
+  }
 }
 
 /** LIKE 검색의 특수 문자(% _ \)를 글자 그대로 찾게 */
@@ -197,6 +213,51 @@ export async function logIn(email: string, password: string): Promise<SessionUse
   return session
 }
 
+export type SocialProvider = 'google' | 'kakao' | 'naver'
+
+/** naver-auth가 만드는 네이버 계정의 로그인 주소 끝 (supabase/functions/naver-auth) */
+const NAVER_EMAIL_DOMAIN = '@naver.invalid'
+
+/**
+ * 네이버 로그인(supabase/functions/naver-auth)에서 돌아온 주소의 #naver_token= / #naver_error=.
+ * App이 첫 화면에서 주소를 정리하기 전에, 이 파일을 불러오는 순간 읽고 주소창에서 지움 (구글·카카오의 #access_token은 Supabase 몫이라 그대로)
+ */
+const naverReturn = (() => {
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  const token = params.get('naver_token')
+  const error = params.get('naver_error')
+  if (token === null && error === null) return null
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+  return { token, error }
+})()
+
+/**
+ * 구글·카카오·네이버 로그인 화면으로 이동 (처음이면 그대로 가입). 성공하면 페이지를 떠나므로 돌아오지 않고,
+ * 이동하지 못하면 이유. 돌아오면 구글·카카오는 Supabase가 주소의 #access_token을, 네이버는 watchSession이 #naver_token을 읽어 로그인함
+ */
+export async function socialLogIn(provider: SocialProvider): Promise<string | null> {
+  if (!supabase) return t('로그인 화면을 열지 못했습니다. 잠시 후 다시 시도해 주세요.')
+  if (provider === 'naver') {
+    window.location.assign(
+      `${config.supabaseUrl}/functions/v1/naver-auth?redirect_to=${encodeURIComponent(window.location.origin)}`,
+    )
+    return null
+  }
+  const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } })
+  return error ? t('로그인 화면을 열지 못했습니다. 잠시 후 다시 시도해 주세요.') : null
+}
+
+/** 소셜 가입 뒤 처음 닉네임 정하기. 저장에 실패하면(같은 닉네임이 먼저 생긴 경우 포함) null */
+export async function chooseNickname(session: SessionUser, nickname: string): Promise<SessionUser | null> {
+  if (!supabase) return null
+  const value = nickname.trim()
+  const { error } = await supabase.from('profiles').update({ nickname: value, nickname_set: true }).eq('id', session.id)
+  if (error) return null
+  const next = { ...session, nickname: value, needsNickname: false }
+  saveSession(next)
+  return next
+}
+
 // ── 비밀번호 찾기 (서버가 있을 때만) — 메일로 받은 인증번호를 앱에 입력 ──
 
 let recovery: ReturnType<typeof createRecoveryClient> = null
@@ -301,13 +362,16 @@ async function folderFiles(bucket: string, folder: string): Promise<string[]> {
 
 /**
  * 회원 탈퇴 — 비밀번호를 다시 확인한 뒤 계정과 모든 데이터를 지움. 성공하면 null, 실패하면 이유.
+ * 소셜 계정은 비밀번호가 없어 확인하지 않음 (화면에서 '탈퇴'를 직접 입력받음).
  * 서버: 사진(저장소)을 먼저 지우고 delete_my_account(supabase/migrations/007_delete_account.sql)로 계정을 지우면
  * 여행·글·댓글·메시지 등은 DB가 함께 지움.
  */
 export async function deleteAccount(session: SessionUser, password: string): Promise<string | null> {
   if (supabase) {
-    const { error: wrong } = await supabase.auth.signInWithPassword({ email: session.email, password })
-    if (wrong) return t('PW가 올바르지 않습니다.')
+    if (!session.social) {
+      const { error: wrong } = await supabase.auth.signInWithPassword({ email: session.email, password })
+      if (wrong) return t('PW가 올바르지 않습니다.')
+    }
     // 이 기기로 오던 알림 끊기
     await disablePush().catch(() => {})
     const { data: sent } = await supabase.from('dm_messages').select('photos').eq('sender_id', session.id)
@@ -353,17 +417,33 @@ export function loadSession(): SessionUser | null {
 export function watchSession(onChange: (user: SessionUser | null) => void): () => void {
   if (!supabase) return () => {}
   const client = supabase
-  const sync = async (userId: string | undefined, email: string | undefined) => {
-    const session = userId ? await loadProfile(userId, email ?? '') : null
+  const sync = async (user: User | undefined) => {
+    // 네이버 계정은 naver-auth가 만든 가짜 로그인 주소로 알아봄 — Supabase가 로그인할 때 app_metadata.provider를 'email'로 되돌려서.
+    // 화면에는 네이버가 알려 준 이메일을 보여 줌
+    const naver = user?.email?.endsWith(NAVER_EMAIL_DOMAIN) ?? false
+    const provider = naver ? 'naver' : user?.app_metadata.provider
+    const email = naver ? (user?.user_metadata.email ?? '') : (user?.email ?? '')
+    const session = user ? await loadProfile(user.id, email, provider) : null
     saveSession(session)
     onChange(session)
   }
-  client.auth.getSession().then(({ data }) => sync(data.session?.user.id, data.session?.user.email))
+  // 네이버에서 돌아왔으면 받은 일회용 토큰으로 먼저 로그인
+  const naverLogin = async () => {
+    if (!naverReturn) return
+    const { token, error } = naverReturn
+    const failed = token ? (await client.auth.verifyOtp({ token_hash: token, type: 'magiclink' })).error : error !== 'access_denied'
+    // 사용자가 직접 취소한 경우(access_denied)는 알리지 않음
+    if (failed) window.alert(t('네이버 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.'))
+  }
+  // 소셜 로그인에서 돌아온 직후도 여기서 반영 (getSession은 주소의 로그인 정보를 읽을 때까지 기다림)
+  naverLogin()
+    .then(() => client.auth.getSession())
+    .then(({ data }) => sync(data.session?.user))
   const { data } = client.auth.onAuthStateChange((event, session) => {
     // 로그인 직후는 logIn이 이미 처리 — 로그아웃·만료·다른 탭에서 바뀐 경우만.
     // 이 콜백 안에서 바로 서버를 부르면 멈출 수 있어(Supabase 안내) 한 박자 뒤에
-    if (event === 'SIGNED_OUT') setTimeout(() => sync(undefined, undefined))
-    else if (event === 'USER_UPDATED') setTimeout(() => sync(session?.user.id, session?.user.email))
+    if (event === 'SIGNED_OUT') setTimeout(() => sync(undefined))
+    else if (event === 'USER_UPDATED') setTimeout(() => sync(session?.user))
   })
   return () => data.subscription.unsubscribe()
 }

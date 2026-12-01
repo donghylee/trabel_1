@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import logo from './assets/logo.png'
 import logoDark from './assets/logo-dark.png'
-import AuthPage from './pages/AuthPage'
+import AuthPage, { NicknameSetup } from './pages/AuthPage'
 import { UserIcon } from './components/UserIcon'
 import CommunityPage from './pages/CommunityPage'
 import ConfirmHost from './components/ConfirmDialog'
@@ -190,8 +190,10 @@ export default function App() {
   useEffect(() => {
     const state = { ...screen, key: screenKey }
     if (historyKey.current === null) {
-      // 처음: 알림으로 연 주소(?dm=)는 화면에 반영했으니 주소창에서 지움
-      window.history.replaceState(state, '', window.location.pathname)
+      // 처음: 알림으로 연 주소(?dm=)는 화면에 반영했으니 주소창에서 지움.
+      // 소셜 로그인에서 돌아온 주소(#access_token=, #error=)는 Supabase가 읽고 지우므로 건드리지 않음
+      const fromSocialLogin = /[#&](access_token|error)=/.test(window.location.hash)
+      window.history.replaceState(state, '', fromSocialLogin ? undefined : window.location.pathname)
     } else if (historyKey.current !== screenKey) {
       window.history.pushState(state, '')
     } else {
@@ -634,7 +636,12 @@ export default function App() {
         </div>
       </header>
 
-      {view === 'community' ? (
+      {user?.needsNickname ? (
+        // 소셜 가입 직후: 임시 닉네임으로 글·메시지를 쓰지 않게 닉네임부터 정함
+        <main className="app-main">
+          <NicknameSetup user={user} onDone={setUser} />
+        </main>
+      ) : view === 'community' ? (
         <main className="app-main">
           <CommunityPage
             user={user}
