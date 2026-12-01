@@ -976,6 +976,8 @@ function IconEditor({
 }) {
   const current = user.icon || DEFAULT_ICON
   const [message, setMessage] = useState<Message>(null)
+  // 아이콘 목록은 [▼]를 눌렀을 때만 (기본은 접힘)
+  const [open, setOpen] = useState(false)
   const shown = pending ?? current
 
   async function upload(file: File | undefined) {
@@ -1006,37 +1008,54 @@ function IconEditor({
 
   return (
     <div className="signup-field">
-      <label>{t('프로필 아이콘')}</label>
-      <div className="icon-grid" role="radiogroup" aria-label={t('프로필 아이콘')}>
-        {ICON_CHOICES.map((icon) => (
-          <button
-            key={icon}
-            type="button"
-            role="radio"
-            aria-checked={shown === icon}
-            className={`icon-choice ${shown === icon ? 'selected' : ''}`}
-            onClick={() => {
-              setPending(icon === current ? null : icon)
-              setMessage(null)
-            }}
-          >
-            {icon}
-          </button>
-        ))}
+      <div className="icon-editor-head">
+        <span>{t('프로필 아이콘')}</span>
+        <button
+          type="button"
+          className="icon-toggle"
+          aria-expanded={open}
+          aria-controls="icon-choices"
+          aria-label={open ? t('프로필 아이콘 목록 접기') : t('프로필 아이콘 목록 펼치기')}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? '▲' : '▼'}
+        </button>
       </div>
-      <label className="btn small icon-upload">
-        📷 {t('사진 올리기')}
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(e) => {
-            upload(e.target.files?.[0])
-            // 같은 파일을 다시 골라도 반영되게
-            e.target.value = ''
-          }}
-          hidden
-        />
-      </label>
+      {open && (
+        <div id="icon-choices" className="icon-choices">
+          <div className="icon-grid" role="radiogroup" aria-label={t('프로필 아이콘')}>
+            {ICON_CHOICES.map((icon) => (
+              <button
+                key={icon}
+                type="button"
+                role="radio"
+                aria-checked={shown === icon}
+                className={`icon-choice ${shown === icon ? 'selected' : ''}`}
+                onClick={() => {
+                  setPending(icon === current ? null : icon)
+                  setMessage(null)
+                }}
+              >
+                {icon}
+              </button>
+            ))}
+          </div>
+          <label className="btn small icon-upload">
+            📷 {t('사진 올리기')}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                upload(e.target.files?.[0])
+                // 같은 파일을 다시 골라도 반영되게
+                e.target.value = ''
+              }}
+              hidden
+            />
+          </label>
+        </div>
+      )}
+      {/* 고른 아이콘의 [확인]·[취소]와 안내는 목록을 접어도 보임 */}
       {message && <p className={message.ok ? 'field-ok' : 'field-error'}>{message.text}</p>}
       {pending && (
         <div className="confirm-row">

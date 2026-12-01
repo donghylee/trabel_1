@@ -501,6 +501,8 @@ export const en: Record<string, string> = {
   'Google로 계속하기': 'Continue with Google',
   '카카오로 계속하기': 'Continue with Kakao',
   '네이버로 계속하기': 'Continue with Naver',
+  '프로필 아이콘 목록 펼치기': 'Show profile icons',
+  '프로필 아이콘 목록 접기': 'Hide profile icons',
   '네이버 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.': 'Naver sign-in failed. Please try again shortly.',
   '처음이면 계속하는 순간 가입되며,': 'New here? Continuing creates your account and means you agree to the',
   '에 동의하는 것으로 봅니다.': '.',

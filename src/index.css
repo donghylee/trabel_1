@@ -957,6 +957,10 @@ body:has(.drag-ghost) { cursor: grabbing; }
 .icon-choice:hover { border-color: var(--border-strong); }
 .icon-choice.selected { border-color: var(--strong); box-shadow: inset 0 0 0 1px var(--strong); }
 .icon-upload { align-self: flex-start; cursor: pointer; }
+/* 다른 칸 제목(.signup-field > label)과 같은 글씨, [▼]도 같은 크기의 글자로 (박스 없이) */
+.icon-editor-head { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.icon-toggle { padding: 0 2px; border: none; background: none; font: inherit; color: inherit; line-height: 1; cursor: pointer; }
+.icon-choices { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 480px) {
   .icon-grid { grid-template-columns: repeat(4, 1fr); }
 }
