@@ -66,6 +66,24 @@ $$;
 revoke all on function public.agree_terms() from public, anon;
 grant execute on function public.agree_terms() to authenticated;
 
+-- 앱에서는 동의 시각을 고치거나 지우지 못함: 비어 있을 때만 서버 시각으로 채움 (migrations/012_guard_terms_agreed_at.sql)
+create or replace function public.guard_terms_agreed_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and new.terms_agreed_at is distinct from old.terms_agreed_at then
+    new.terms_agreed_at := coalesce(old.terms_agreed_at, now());
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_guard_terms on public.profiles;
+create trigger profiles_guard_terms
+  before update on public.profiles
+  for each row execute function public.guard_terms_agreed_at();
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
