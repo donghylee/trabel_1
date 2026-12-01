@@ -505,8 +505,6 @@ export const en: Record<string, string> = {
   '프로필 아이콘 목록 펼치기': 'Show profile icons',
   '프로필 아이콘 목록 접기': 'Hide profile icons',
   '네이버 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.': 'Naver sign-in failed. Please try again shortly.',
-  '처음이면 계속하는 순간 가입되며,': 'New here? Continuing creates your account and means you agree to the',
-  '에 동의하는 것으로 봅니다.': '.',
   '닉네임은 30자 이내로 입력해 주세요.': 'Nicknames can be up to 30 characters.',
   '저장하지 못했습니다. 다른 닉네임으로 다시 시도해 주세요.': 'Couldn\'t save. Please try a different nickname.',
   // 소셜 가입 3단계 (SocialSignup)
@@ -522,6 +520,7 @@ export const en: Record<string, string> = {
   '보기': 'View',
   '필수 항목에 모두 동의해야 가입할 수 있어요.': 'Please agree to all required items to sign up.',
   '프로필 만들기': 'Create your profile',
+  '(가입 후 마이페이지에서 이미지로 변경이 가능합니다.)': '(You can change it to a photo in My page after signing up.)',
   '여행 일정·좋아요·메시지 알림을 받을지 정해 주세요. 나중에 계정 설정에서 바꿀 수 있어요.':
     'Choose which alerts to get for trip plans, likes, and messages. You can change this later in Account settings.',
   '건너뛰기': 'Skip',

@@ -226,8 +226,8 @@ function SocialLogin() {
         </span>
       </button>
       {error && <p className="field-error">{error}</p>}
+      {/* 동의는 가입 첫 단계(SocialSignup ConsentStep)에서 직접 받음 — 여기는 링크만 */}
       <p className="hint legal-links">
-        {t('처음이면 계속하는 순간 가입되며,')}{' '}
         <a href="/terms.html" target="_blank" rel="noopener">
           {t('이용약관')}
         </a>{' '}
@@ -235,7 +235,6 @@ function SocialLogin() {
         <a href="/privacy.html" target="_blank" rel="noopener">
           {t('개인정보처리방침')}
         </a>
-        {t('에 동의하는 것으로 봅니다.')}
       </p>
     </div>
   )
@@ -406,7 +405,10 @@ function ProfileStep({ user, onNext }: { user: SessionUser; onNext: (user: Sessi
         {error ? <p className="field-error">{error}</p> : <p className="hint">{t('나중에 계정 설정에서 바꿀 수 있어요.')}</p>}
       </div>
       <div className="signup-field">
-        <label>{t('프로필 아이콘')}</label>
+        {/* 안내 문구도 같은 제목 글씨(.signup-field > label)로 */}
+        <label>
+          {t('프로필 아이콘')} {t('(가입 후 마이페이지에서 이미지로 변경이 가능합니다.)')}
+        </label>
         <div className="icon-grid" role="radiogroup" aria-label={t('프로필 아이콘')}>
           {ICON_CHOICES.map((choice) => (
             <button
