@@ -1012,7 +1012,7 @@ function IconEditor({
         <span>{t('프로필 아이콘')}</span>
         <button
           type="button"
-          className="btn small icon-toggle"
+          className="icon-toggle"
           aria-expanded={open}
           aria-controls="icon-choices"
           aria-label={open ? t('프로필 아이콘 목록 접기') : t('프로필 아이콘 목록 펼치기')}
