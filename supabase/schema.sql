@@ -10,6 +10,7 @@ create table if not exists public.profiles (
   username text not null unique,          -- 내부용 고유 이름 (로그인은 이메일로, 가입할 때 앱이 자동으로 만듦)
   nickname text not null unique,
   icon text,                              -- 이모지 한 글자 또는 사진 주소
+  nickname_set boolean not null default true, -- false: 소셜 가입 직후 임시 닉네임 — 첫 로그인 때 정하게 함
   created_at timestamptz not null default now(),
   -- 지금 앱의 가입 규칙과 맞춤: 빈칸 없이 30자 이내
   constraint username_format check (username !~ '\s' and char_length(username) between 1 and 30),
@@ -20,19 +21,28 @@ create table if not exists public.profiles (
 create unique index if not exists profiles_username_ci on public.profiles (lower(username));
 create unique index if not exists profiles_nickname_ci on public.profiles (lower(nickname));
 
--- 가입하면 profiles 줄을 자동으로 만듦 (앱이 가입할 때 options.data 에 username·nickname 을 넘김)
+-- 테이블을 예전에 만들었으면 새 열을 붙임 (migrations/010_social_login.sql)
+alter table public.profiles add column if not exists nickname_set boolean not null default true;
+
+-- 가입하면 profiles 줄을 자동으로 만듦 (이메일 가입: 앱이 options.data 에 username·nickname 을 넘김,
+-- 구글·카카오 가입: 넘기는 값이 없어 임시 닉네임 '여행자 + 계정 번호 앞 12자리'로 만들고 첫 로그인 때 정하게 함)
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer set search_path = public
 as $$
+declare
+  tag text := left(replace(new.id::text, '-', ''), 12);
+  -- 소셜 제공자가 넘기는 이름은 겹칠 수 있어 쓰지 않음 — 이메일 가입만 앱이 확인한 닉네임을 씀
+  by_email boolean := coalesce(new.raw_app_meta_data ->> 'provider', 'email') = 'email';
 begin
-  insert into public.profiles (id, username, nickname, icon)
+  insert into public.profiles (id, username, nickname, icon, nickname_set)
   values (
     new.id,
-    new.raw_user_meta_data ->> 'username',
-    new.raw_user_meta_data ->> 'nickname',
-    new.raw_user_meta_data ->> 'icon'
+    coalesce(new.raw_user_meta_data ->> 'username', 'u_' || tag),
+    case when by_email then new.raw_user_meta_data ->> 'nickname' else '여행자' || tag end,
+    new.raw_user_meta_data ->> 'icon',
+    by_email
   );
   return new;
 end;

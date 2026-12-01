@@ -4,6 +4,7 @@ import NotifySettingsPanel from '../components/NotifySettingsPanel'
 import { UserIcon } from '../components/UserIcon'
 import {
   DEFAULT_ICON,
+  chooseNickname,
   deleteAccount,
   isNicknameTaken,
   isStrongPassword,
@@ -11,9 +12,11 @@ import {
   requestPasswordReset,
   resetPassword,
   signUp,
+  socialLogIn,
   updateIcon,
   updateNickname,
   type SessionUser,
+  type SocialProvider,
 } from '../lib/auth'
 import { askConfirm } from '../lib/confirm'
 import { serverEnabled } from '../services/supabase'
@@ -174,6 +177,108 @@ function LoginForm({
           </button>
         )}
       </div>
+      {/* 소셜 로그인은 서버(Supabase Auth)가 있을 때만 */}
+      {serverEnabled && <SocialLogin />}
+    </section>
+  )
+}
+
+/** 구글·카카오·네이버로 계속하기 — 처음이면 그대로 가입되고, 닉네임은 돌아온 뒤 NicknameSetup에서 정함 */
+function SocialLogin() {
+  const [busy, setBusy] = useState<SocialProvider | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function go(provider: SocialProvider) {
+    setBusy(provider)
+    setError(null)
+    const failure = await socialLogIn(provider)
+    // 성공하면 로그인 화면으로 떠나므로 실패했을 때만 되돌림
+    if (failure) {
+      setBusy(null)
+      setError(failure)
+    }
+  }
+
+  return (
+    <div className="social-login">
+      <p className="social-divider">{t('또는')}</p>
+      <button type="button" className="btn social-btn google" disabled={busy !== null} onClick={() => void go('google')}>
+        {t('Google로 계속하기')}
+      </button>
+      <button type="button" className="btn social-btn kakao" disabled={busy !== null} onClick={() => void go('kakao')}>
+        {t('카카오로 계속하기')}
+      </button>
+      <button type="button" className="btn social-btn naver" disabled={busy !== null} onClick={() => void go('naver')}>
+        {t('네이버로 계속하기')}
+      </button>
+      {error && <p className="field-error">{error}</p>}
+      <p className="hint legal-links">
+        {t('처음이면 계속하는 순간 가입되며,')}{' '}
+        <a href="/terms.html" target="_blank" rel="noopener">
+          {t('이용약관')}
+        </a>{' '}
+        ·{' '}
+        <a href="/privacy.html" target="_blank" rel="noopener">
+          {t('개인정보처리방침')}
+        </a>
+        {t('에 동의하는 것으로 봅니다.')}
+      </p>
+    </div>
+  )
+}
+
+/** 소셜 가입 직후 한 번: 임시 닉네임(여행자…) 대신 쓸 닉네임을 정함 */
+export function NicknameSetup({ user, onDone }: { user: SessionUser; onDone: (user: SessionUser) => void }) {
+  const [nickname, setNickname] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const value = nickname.trim()
+    if (!value) return setError(t('닉네임을 입력해 주세요.'))
+    if (value.length > 30) return setError(t('닉네임은 30자 이내로 입력해 주세요.'))
+    setBusy(true)
+    if (await isNicknameTaken(value, user.id)) {
+      setBusy(false)
+      return setError(t('이미 사용 중인 닉네임입니다.'))
+    }
+    const next = await chooseNickname(user, value)
+    setBusy(false)
+    // 확인한 사이 같은 닉네임이 생기면 서버의 고유 규칙이 막음
+    if (!next) return setError(t('저장하지 못했습니다. 다른 닉네임으로 다시 시도해 주세요.'))
+    onDone(next)
+  }
+
+  return (
+    <section className="wizard auth-card">
+      <h2 className="wizard-title">{t('닉네임 정하기')}</h2>
+      <p className="notice">{t('PLAN:J에서 쓸 닉네임을 정해 주세요. 글과 메시지에 이 이름이 보여요.')}</p>
+      <form className="signup-form" onSubmit={submit} noValidate>
+        <div className="signup-field">
+          <label htmlFor="setup-nickname">{t('닉네임')}</label>
+          <input
+            id="setup-nickname"
+            className={`auth-input ${error ? 'invalid' : ''}`}
+            autoComplete="nickname"
+            maxLength={30}
+            placeholder={t('닉네임')}
+            value={nickname}
+            onChange={(e) => {
+              setNickname(e.target.value)
+              setError(null)
+            }}
+            aria-invalid={!!error}
+            autoFocus
+          />
+          {error ? <p className="field-error">{error}</p> : <p className="hint">{t('나중에 계정 설정에서 바꿀 수 있어요.')}</p>}
+        </div>
+        <div className="wizard-nav">
+          <button type="submit" className="btn primary" disabled={busy}>
+            {t('시작하기')}
+          </button>
+        </div>
+      </form>
     </section>
   )
 }
@@ -607,7 +712,6 @@ function AccountInfo({
   )
 }
 
-/** [회원 탈퇴] → 안내 + PW 다시 입력 → 확인 창 → 계정과 모든 데이터 삭제 */
 /** 화면 모드 — 이 기기에만 기억 (lib/theme) */
 function ThemeSettings() {
   const [choice, setChoice] = useState<ThemeChoice>(themeChoice)
@@ -640,17 +744,20 @@ function ThemeSettings() {
   )
 }
 
+/** [회원 탈퇴] → 안내 + PW(소셜 계정은 '탈퇴') 다시 입력 → 확인 창 → 계정과 모든 데이터 삭제 */
 function DeleteAccount({ user, onDeleted }: { user: SessionUser; onDeleted: () => void }) {
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const pwRef = useRef<HTMLInputElement>(null)
+  // 소셜 계정은 비밀번호가 없어 이 낱말을 직접 입력해 확인
+  const confirmWord = t('탈퇴')
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!password) {
-      setError(t('PW를 입력해 주세요.'))
+    if (user.social ? password.trim() !== confirmWord : !password) {
+      setError(user.social ? t("확인을 위해 '{word}'를 입력해 주세요.", { word: confirmWord }) : t('PW를 입력해 주세요.'))
       pwRef.current?.focus()
       return
     }
@@ -684,15 +791,17 @@ function DeleteAccount({ user, onDeleted }: { user: SessionUser; onDeleted: () =
       <input
         ref={pwRef}
         className={`auth-input ${error ? 'invalid' : ''}`}
-        type="password"
-        placeholder={t('PW를 다시 입력해 주세요')}
-        autoComplete="current-password"
+        type={user.social ? 'text' : 'password'}
+        placeholder={
+          user.social ? t("탈퇴하려면 '{word}'를 입력해 주세요", { word: confirmWord }) : t('PW를 다시 입력해 주세요')
+        }
+        autoComplete={user.social ? 'off' : 'current-password'}
         value={password}
         onChange={(e) => {
           setPassword(e.target.value)
           setError(null)
         }}
-        aria-label="PW"
+        aria-label={user.social ? t('탈퇴 확인') : 'PW'}
         autoFocus
       />
       {error && <p className="field-error">{error}</p>}
@@ -822,7 +931,8 @@ function NicknameEditor({
             </button>
           </div>
         )}
-        <div className="hint">E-mail: {user.email}</div>
+        {/* 카카오는 E-mail을 주지 않을 수 있음 */}
+        {user.email && <div className="hint">E-mail: {user.email}</div>}
         {message && <p className={message.ok ? 'field-ok' : 'field-error'}>{message.text}</p>}
         {draft !== null && (
           <div className="confirm-row">

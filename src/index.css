@@ -80,6 +80,13 @@ button, input, select { font: inherit; color: inherit; }
 .hint { color: var(--muted); font-size: 14px; }
 .legal-links { margin: 0; color: var(--muted); font-size: 13px; }
 .legal-links a { color: inherit; }
+/* 소셜 로그인: 카카오는 노란 배경·검은 글자(카카오 디자인 가이드), 구글은 흰 배경 */
+.social-login { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.social-divider { margin: 0; text-align: center; color: var(--muted); font-size: 13px; }
+.social-btn { width: 100%; justify-content: center; }
+.social-btn.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.social-btn.kakao { background: #fee500; color: rgba(0, 0, 0, 0.85); border: 1px solid #fee500; }
+.social-btn.naver { background: #03c75a; color: #fff; border: 1px solid #03c75a; }
 .error { color: var(--error); }
 .notice {
   padding: 14px 16px;
