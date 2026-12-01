@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import googleIcon from '../assets/social-google.png'
+import kakaoIcon from '../assets/social-kakao.png'
+import naverIcon from '../assets/social-naver.png'
 import { t } from '../i18n'
 import NotifySettingsPanel from '../components/NotifySettingsPanel'
 import { UserIcon } from '../components/UserIcon'
@@ -202,14 +205,24 @@ function SocialLogin() {
   return (
     <div className="social-login">
       <p className="social-divider">{t('또는')}</p>
+      {/* 로고는 글자와 같은 뜻이라 화면 읽기 프로그램에는 읽히지 않게 (alt="") */}
       <button type="button" className="btn social-btn google" disabled={busy !== null} onClick={() => void go('google')}>
-        {t('Google로 계속하기')}
+        <span className="social-label">
+          <img className="social-icon" src={googleIcon} alt="" />
+          {t('Google로 계속하기')}
+        </span>
       </button>
       <button type="button" className="btn social-btn kakao" disabled={busy !== null} onClick={() => void go('kakao')}>
-        {t('카카오로 계속하기')}
+        <span className="social-label">
+          <img className="social-icon" src={kakaoIcon} alt="" />
+          {t('카카오로 계속하기')}
+        </span>
       </button>
       <button type="button" className="btn social-btn naver" disabled={busy !== null} onClick={() => void go('naver')}>
-        {t('네이버로 계속하기')}
+        <span className="social-label">
+          <img className="social-icon" src={naverIcon} alt="" />
+          {t('네이버로 계속하기')}
+        </span>
       </button>
       {error && <p className="field-error">{error}</p>}
       <p className="hint legal-links">
