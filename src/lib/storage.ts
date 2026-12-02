@@ -51,13 +51,12 @@ const toDayRow = (tripId: string, d: SavedDay): DayRow => ({
   summary: d.summary,
 })
 
-/** 내 여행 전체 (최근에 고친 것이 앞). 실패하면 null */
-export async function fetchServerTrips(userId: string): Promise<SavedTrip[] | null> {
+/** 내 여행 + 동행으로 초대받은 여행 (최근에 고친 것이 앞, 어느 여행이 보이는지는 서버 권한이 정함). 실패하면 null */
+export async function fetchServerTrips(): Promise<SavedTrip[] | null> {
   if (!supabase) return null
   const { data, error } = await supabase
     .from('trips')
     .select('*, trip_days(*)')
-    .eq('owner_id', userId)
     .order('updated_at', { ascending: false })
   if (error || !data) return null
   return (data as (TripRow & { trip_days: DayRow[] })[]).map((r) => ({
@@ -80,14 +79,19 @@ export async function pushServerTrips(prev: SavedTrip[], next: SavedTrip[], user
   if (!supabase) return false
   const client = supabase
   const nextIds = new Set(next.map((trip) => trip.id))
-  const removed = prev.filter((trip) => !nextIds.has(trip.id)).map((trip) => trip.id)
+  const isShared = (trip: SavedTrip) => !!trip.ownerId && trip.ownerId !== userId
+  const gone = prev.filter((trip) => !nextIds.has(trip.id))
+  // 내 여행은 지우고, 동행으로 초대받은 여행은 나에게서만 빠짐 (나가기)
+  const removed = gone.filter((trip) => !isShared(trip)).map((trip) => trip.id)
+  const left = gone.filter(isShared).map((trip) => trip.id)
   const changed = next.filter((trip) => !prev.includes(trip))
   const results = await Promise.all([
     removed.length ? client.from('trips').delete().in('id', removed) : null,
+    left.length ? client.from('trip_members').delete().eq('user_id', userId).in('trip_id', left) : null,
     ...changed.map(async (trip) => {
       const row: TripRow = {
         id: trip.id,
-        owner_id: userId,
+        owner_id: trip.ownerId ?? userId,
         name: trip.name,
         country_code: trip.countryCode,
         created_at: trip.createdAt,
@@ -95,7 +99,10 @@ export async function pushServerTrips(prev: SavedTrip[], next: SavedTrip[], user
         // 시작일을 한 번도 정하지 않은 여행은 이 칸을 보내지 않음 (005 SQL을 아직 안 돌린 DB에서도 저장되게)
         ...('startDate' in trip && { start_date: trip.startDate ?? null }),
       }
-      const saved = await client.from('trips').upsert(row)
+      // 동행은 여행을 새로 만들 수 없어서(upsert는 만들기 권한도 봄) 고치기만
+      const saved = isShared(trip)
+        ? await client.from('trips').update({ name: row.name, updated_at: row.updated_at, ...('start_date' in row && { start_date: row.start_date }) }).eq('id', trip.id)
+        : await client.from('trips').upsert(row)
       if (saved.error) return saved
       // 하루 일정: 지운 일차는 지우고, 남은 일차는 통째로 다시 씀
       const dayNumbers = trip.days.map((d) => d.dayNumber)
@@ -107,7 +114,8 @@ export async function pushServerTrips(prev: SavedTrip[], next: SavedTrip[], user
       if (cleared.error) return cleared
       const days = trip.days.length ? await client.from('trip_days').upsert(trip.days.map((d) => toDayRow(trip.id, d))) : cleared
       // 일정 알림은 따로 — 실패해도 여행 저장은 성공으로
-      if (!days.error && 'startDate' in trip) await syncReminders(client, trip)
+      // 일정 알림은 여행 주인에게만 (동행의 알림은 아직 없음)
+      if (!days.error && 'startDate' in trip && !isShared(trip)) await syncReminders(client, trip)
       return days
     }),
   ])

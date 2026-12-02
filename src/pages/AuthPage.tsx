@@ -25,6 +25,7 @@ import {
 import { askConfirm } from '../lib/confirm'
 import { serverEnabled } from '../services/supabase'
 import { chooseTheme, themeChoice, type ThemeChoice } from '../lib/theme'
+import { unblock, useBlocked } from '../lib/moderation'
 
 type Props = {
   user: SessionUser | null
@@ -877,8 +878,42 @@ function AccountInfo({
       {/* 알림은 서버 함수가 보내므로 서버가 있을 때만 */}
       {serverEnabled && <NotifySettingsPanel user={user} />}
       <ThemeSettings />
+      {serverEnabled && <BlockedUsers user={user} />}
       <DeleteAccount user={user} onDeleted={onDeleted} />
     </section>
+  )
+}
+
+/** 차단한 사용자 — 목록과 [차단 해제] */
+function BlockedUsers({ user }: { user: SessionUser }) {
+  const blocked = useBlocked(user.id)
+  const [failed, setFailed] = useState(false)
+  return (
+    <div className="notify-settings blocked-settings">
+      <h3 className="notify-title">{t('차단한 사용자')}</h3>
+      {blocked.length === 0 ? (
+        <p className="hint">{t('차단한 사용자가 없어요.')}</p>
+      ) : (
+        <ul className="companion-list">
+          {blocked.map((u) => (
+            <li key={u.id}>
+              <UserIcon icon={u.icon} /> <span>{u.nickname}</span>
+              <button
+                type="button"
+                className="link-btn companion-remove"
+                onClick={async () => {
+                  if (await askConfirm(t('{name}님의 차단을 해제할까요?', { name: u.nickname }), t('차단 해제')))
+                    setFailed(!(await unblock(user.id, u.id)))
+                }}
+              >
+                {t('차단 해제')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {failed && <p className="notice error-notice">{t('잠시 후 다시 시도해 주세요.')}</p>}
+    </div>
   )
 }
 

@@ -14,6 +14,7 @@ import { UserIcon } from '../components/UserIcon'
 import { PostCard } from './CommunityPage'
 import ScheduleView from '../components/ScheduleView'
 import ShareDialog from '../components/ShareDialog'
+import CompanionsDialog from '../components/CompanionsDialog'
 import { serverEnabled } from '../services/supabase'
 
 /** 내 여행 목록 한 페이지에 보여 줄 여행 수 */
@@ -253,6 +254,8 @@ export default function MyPage({
   onPostFocused,
 }: Props) {
   const [renaming, setRenaming] = useState<string | null>(null)
+  // [👥 동행] 창을 연 여행
+  const [companionsOpen, setCompanionsOpen] = useState(false)
   const [pageWanted, setPage] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
   // 점을 누르거나 옆으로 밀어서 페이지를 넘기면 목록 맨 위가 보이게
@@ -283,7 +286,7 @@ export default function MyPage({
   const [sharing, setSharing] = useState<SavedTrip | null>(null)
   const loggedIn = !!user
   const myPosts = usePosts(user, true)
-  const [postError, setPostError] = useState(false)
+  const [postError, setPostError] = useState<string | null>(null)
   // 글 목록을 받아 오면 그 글로 한 번 내려 줌
   const postCount = myPosts.posts.length
   useEffect(() => {
@@ -330,6 +333,11 @@ export default function MyPage({
         <button type="button" className="btn small" disabled={trip.days.length === 0} onClick={() => onPostTrip(trip)}>
           📤 {t('공유')}
         </button>
+        {serverEnabled && user && (
+          <button type="button" className="btn small" onClick={() => setCompanionsOpen(true)}>
+            👥 {t('동행')}
+          </button>
+        )}
         <div className="day-tabs" role="tablist">
           {trip.days.map((d) => (
             <button
@@ -371,6 +379,18 @@ export default function MyPage({
               <p className="hint">{t('저장된 일차가 없습니다. [+ 일차 추가]로 일정을 만들어 주세요.')}</p>
             </div>
           </>
+        )}
+        {companionsOpen && user && (
+          <CompanionsDialog
+            trip={trip}
+            me={user.id}
+            onClose={() => setCompanionsOpen(false)}
+            onLeave={() => {
+              setCompanionsOpen(false)
+              onSelect(null)
+              onDeleteTrip(trip)
+            }}
+          />
         )}
       </div>
     )
@@ -422,6 +442,8 @@ export default function MyPage({
             <ul key={i} className="trip-list" inert={i !== page}>
               {pageTrips.map((item) => {
                 const c = findCountry(item.countryCode)
+                // 동행으로 초대받은 여행 — 지우는 대신 나가기
+                const shared = !!user && !!item.ownerId && item.ownerId !== user.id
                 return (
                   <li key={item.id} className="trip-card">
                     <button type="button" className="trip-card-main as-link" onClick={() => onSelect({ tripId: item.id, dayNumber: null })}>
@@ -429,6 +451,7 @@ export default function MyPage({
                         {c?.flag} {tripTitle(item)}
                       </div>
                       <div className="hint">
+                        {shared && <span className="shared-badge">👥 {t('함께하는 여행')}</span>}
                         {t('{n}일 저장 · 마지막 수정 {date}', { n: item.days.length, date: formatDate(item.updatedAt) })}
                       </div>
                     </button>
@@ -456,11 +479,16 @@ export default function MyPage({
                         type="button"
                         className="btn small danger"
                         onClick={async () => {
-                          if (await askConfirm(t('"{name}" 여행을 통째로 삭제할까요? ({n}일 일정)', { name: tripTitle(item), n: item.days.length })))
-                            onDeleteTrip(item)
+                          const ok = shared
+                            ? await askConfirm(
+                                t('이 여행에서 나갈까요? 내 여행 목록에서 빠지고, 다시 들어오려면 초대를 받아야 해요.'),
+                                t('나가기'),
+                              )
+                            : await askConfirm(t('"{name}" 여행을 통째로 삭제할까요? ({n}일 일정)', { name: tripTitle(item), n: item.days.length }))
+                          if (ok) onDeleteTrip(item)
                         }}
                       >
-                        {t('여행 삭제')}
+                        {shared ? t('나가기') : t('여행 삭제')}
                       </button>
                     </div>
                   </li>
@@ -576,7 +604,7 @@ export default function MyPage({
       {/* 내가 커뮤니티에 올린 글 — 커뮤니티 화면과 같은 게시글 모습 그대로 */}
       {section === 'all' && myPosts.posts.length > 0 && (
         <div className="feed mypage-posts">
-          {postError && <p className="notice error-notice">{t('글을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')}</p>}
+          {postError && <p className="notice error-notice">{postError}</p>}
           {myPosts.posts.map((post) => (
             <PostCard
               key={post.id}
@@ -587,8 +615,14 @@ export default function MyPage({
               onRequireLogin={onLogin}
               onShare={setSharing}
               onDelete={async () => {
-                if (await askConfirm(t('이 글을 삭제할까요?'))) setPostError(!(await myPosts.remove(post.id)))
+                if (await askConfirm(t('이 글을 삭제할까요?')))
+                  setPostError((await myPosts.remove(post.id)) ? null : t('글을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.'))
               }}
+              onChangeVisibility={
+                serverEnabled
+                  ? async (next) => setPostError((await myPosts.changeVisibility(post.id, next)) ? null : t('잠시 후 다시 시도해 주세요.'))
+                  : undefined
+              }
             />
           ))}
         </div>

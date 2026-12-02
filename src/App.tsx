@@ -5,6 +5,7 @@ import AuthPage, { SocialSignup } from './pages/AuthPage'
 import { UserIcon } from './components/UserIcon'
 import CommunityPage from './pages/CommunityPage'
 import ConfirmHost from './components/ConfirmDialog'
+import ReportHost from './components/ReportDialog'
 import InstallButton from './components/InstallButton'
 import MessagesPage from './pages/MessagesPage'
 import MyPage, { SharedTripDetail, type MyPageSelection } from './pages/MyPage'
@@ -932,6 +933,7 @@ export default function App() {
       <WelcomeNotice />
       {/* 삭제 확인 창 (lib/confirm의 askConfirm) */}
       <ConfirmHost />
+      <ReportHost />
 
       {saveOpen && country && (
         <SaveDialog

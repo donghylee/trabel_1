@@ -6,7 +6,7 @@ import { MAX_VIDEO_MB } from '../lib/photos'
 import { serverEnabled } from '../services/supabase'
 import { MAX_TAG_LENGTH, MAX_TAGS, parseTags } from '../lib/posts'
 import { renderTripImage } from '../lib/shareImage'
-import type { SavedTrip } from '../types'
+import type { PostVisibility, SavedTrip } from '../types'
 
 type Props = {
   trips: SavedTrip[]
@@ -21,6 +21,8 @@ type Props = {
     cover?: string
     /** 함께 올릴 영상 (서버가 있을 때만 고를 수 있음) */
     video?: File
+    /** 공개 범위 — 나만 보기면 'private' */
+    visibility: PostVisibility
   }) => Promise<string | null>
   onNewPlan: () => void
   /** 처음에 골라 둘 여행 (마이페이지 [공유]로 들어온 경우) */
@@ -40,6 +42,7 @@ export default function WriteDialog({ trips, onCancel, onSubmit, onNewPlan, init
     shareable.some((trip) => trip.id === initialTripId) ? initialTripId! : (shareable[0]?.id ?? ''),
   )
   const [caption, setCaption] = useState('')
+  const [visibility, setVisibility] = useState<PostVisibility>('public')
   const [tags, setTags] = useState('')
   const [photos, setPhotos] = useState<string[]>([])
   const [loadingPhotos, setLoadingPhotos] = useState(false)
@@ -139,7 +142,7 @@ export default function WriteDialog({ trips, onCancel, onSubmit, onNewPlan, init
       return
     }
     setSubmitting(true)
-    const failure = await onSubmit({ trip, caption: caption.trim(), tags: parseTags(tags), photos, cover, video: video?.file })
+    const failure = await onSubmit({ trip, caption: caption.trim(), tags: parseTags(tags), photos, cover, video: video?.file, visibility })
     setSubmitting(false)
     if (failure) setError(failure)
   }
@@ -352,6 +355,21 @@ export default function WriteDialog({ trips, onCancel, onSubmit, onNewPlan, init
                 onChange={(e) => setTags(e.target.value)}
               />
             </label>
+
+            <fieldset className="dialog-field">
+              <legend>{t('공개 범위')}</legend>
+              <div className="radio-inline">
+                <label className="radio-row">
+                  <input type="radio" name="write-visibility" checked={visibility === 'public'} onChange={() => setVisibility('public')} />
+                  {t('전체 공개')}
+                </label>
+                <label className="radio-row">
+                  <input type="radio" name="write-visibility" checked={visibility === 'private'} onChange={() => setVisibility('private')} />
+                  🔒 {t('나만 보기')}
+                </label>
+              </div>
+              {visibility === 'private' && <span className="hint">{t('나만 보기 글은 커뮤니티에서 나에게만 보여요. 나중에 바꿀 수 있어요.')}</span>}
+            </fieldset>
 
             {error && <p className="field-error">{error}</p>}
 

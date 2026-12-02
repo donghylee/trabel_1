@@ -1,5 +1,6 @@
 import { supabase } from '../services/supabase'
-import type { FeedPost, SavedTrip } from '../types'
+import { followingIds } from './follows'
+import type { FeedPost, PostVisibility, SavedTrip } from '../types'
 
 // 커뮤니티에 직접 올린 글.
 // - 서버(Supabase)를 쓰면 posts 테이블 (fetchServerPosts / insertServerPost / deleteServerPost)
@@ -22,6 +23,8 @@ type FeedRow = {
   /** 2026-11 추가 (supabase/migrations/008_post_video.sql) — 그 전 DB에는 없음 */
   video?: string | null
   like_count: number
+  /** 2026-12 추가 (supabase/migrations/015_post_visibility.sql) — 그 전 DB에는 없음 */
+  visibility?: string
   created_at: string
 }
 
@@ -36,6 +39,7 @@ const toPost = (r: FeedRow): FeedPost => ({
   video: r.video ?? undefined,
   // 서버 수에는 내 좋아요도 들어 있음 — 화면(PostCard)에서 내 것을 빼고 다시 더함
   likeCount: r.like_count,
+  ...(r.visibility === 'private' && { visibility: 'private' as const }),
   // 댓글은 글마다 따로 받아 옴 (lib/reactions)
   comments: [],
   postedAt: r.created_at,
@@ -90,6 +94,21 @@ export async function fetchTaggedPosts(tag: string): Promise<FeedPost[] | null> 
     .map(toPost)
 }
 
+/** 내가 팔로우하는 사람들이 올린 글 (새 글이 앞). 실패하면 null */
+export async function fetchFollowingPosts(me: string): Promise<FeedPost[] | null> {
+  if (!supabase) return null
+  const ids = await followingIds(me)
+  if (!ids) return null
+  if (!ids.length) return []
+  const { data, error } = await supabase
+    .from('post_feed')
+    .select('*')
+    .in('author_id', ids)
+    .order('created_at', { ascending: false })
+    .limit(FEED_LIMIT)
+  return error || !data ? null : (data as FeedRow[]).map(toPost)
+}
+
 /** 글을 올리고 서버가 정한 id·시각을 붙인 글을 돌려줌. 실패하면 null */
 export async function insertServerPost(post: Omit<FeedPost, 'id' | 'postedAt'>, userId: string): Promise<FeedPost | null> {
   if (!supabase) return null
@@ -104,10 +123,19 @@ export async function insertServerPost(post: Omit<FeedPost, 'id' | 'postedAt'>, 
       // 배경을 고르지 않았으면 열을 아예 보내지 않음 (cover 열을 추가하기 전 DB에서도 글쓰기가 되게)
       ...(post.cover ? { cover: post.cover } : {}),
       ...(post.video ? { video: post.video } : {}),
+      // 전체 공개면 보내지 않음 (015 SQL을 아직 안 돌린 DB에서도 글쓰기가 되게)
+      ...(post.visibility === 'private' ? { visibility: 'private' } : {}),
     })
     .select('id, created_at')
     .single<{ id: string; created_at: string }>()
   return error || !data ? null : { ...post, id: data.id, postedAt: data.created_at }
+}
+
+/** 공개 범위 바꾸기 (글쓴이만). 성공하면 true */
+export async function setServerPostVisibility(postId: string, visibility: PostVisibility): Promise<boolean> {
+  if (!supabase) return false
+  const { error } = await supabase.from('posts').update({ visibility }).eq('id', postId)
+  return !error
 }
 
 export async function deleteServerPost(postId: string): Promise<boolean> {

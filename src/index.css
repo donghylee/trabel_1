@@ -1765,6 +1765,25 @@ button.write-trip:hover { border-color: var(--strong); }
 .tag-chips .tag-chip { font-size: 13px; }
 .tag-active { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 14px; }
 .post-tags { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.report-dialog .dialog-field { display: flex; flex-direction: column; gap: 6px; }
+.report-dialog textarea { resize: vertical; }
+.private-badge { white-space: nowrap; }
+.radio-inline { display: flex; gap: 16px; flex-wrap: wrap; }
+.shared-badge { margin-right: 6px; color: var(--accent); font-weight: 600; }
+.companion-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.companion-list li { display: flex; align-items: center; gap: 8px; }
+.companion-role { font-size: 12px; color: var(--muted); }
+.companion-remove { margin-left: auto; }
+.companion-invite { display: flex; gap: 8px; }
+.companion-invite .text-input { flex: 1; }
+.person-head { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.person-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.person-name { font-size: 15px; margin-right: 4px; }
+.person-count { font-size: 13px; color: var(--muted); }
+.person-row .btn.small { margin-left: auto; }
+.person-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.person-list-item { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: none; padding: 6px 4px; font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+.person-list-item:hover { background: var(--subtle-bg); }
 .post-tag { border: none; background: none; padding: 0; font: inherit; color: var(--accent); }
 button.post-tag { cursor: pointer; }
 button.post-tag:hover { text-decoration: underline; }

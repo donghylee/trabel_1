@@ -566,3 +566,280 @@ $$;
 
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- ── 013 팔로우 ──
+
+create table if not exists public.follows (
+  follower_id uuid not null references public.profiles (id) on delete cascade,
+  following_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, following_id),
+  check (follower_id <> following_id)
+);
+create index if not exists follows_following_idx on public.follows (following_id);
+
+alter table public.follows enable row level security;
+
+drop policy if exists "follows read" on public.follows;
+create policy "follows read" on public.follows for select using (true);
+drop policy if exists "follows write own" on public.follows;
+create policy "follows write own" on public.follows for insert with check (auth.uid() = follower_id);
+drop policy if exists "follows delete own" on public.follows;
+create policy "follows delete own" on public.follows for delete using (auth.uid() = follower_id);
+
+-- ── 014 동행 초대 ──
+-- 여행 주인이 닉네임으로 동행을 초대하면, 동행도 그 여행과 일차를 보고 고칠 수 있다.
+-- 여행 삭제·동행 초대·내보내기는 주인만. 동행은 [나가기]로 스스로 빠질 수 있다.
+
+create table if not exists public.trip_members (
+  trip_id uuid not null references public.trips (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  invited_by uuid default auth.uid() references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (trip_id, user_id)
+);
+create index if not exists trip_members_user_idx on public.trip_members (user_id);
+
+-- 이 여행에서 내 역할: 'owner' / 'member' / null (정책 안에서 trips·trip_members를 다시 읽어도 RLS가 꼬이지 않게 definer)
+create or replace function public.trip_role(trip uuid)
+returns text
+language sql stable security definer set search_path = ''
+as $$
+  select case
+    when exists (select 1 from public.trips t where t.id = trip and t.owner_id = auth.uid()) then 'owner'
+    when exists (select 1 from public.trip_members m where m.trip_id = trip and m.user_id = auth.uid()) then 'member'
+  end
+$$;
+revoke all on function public.trip_role(uuid) from public;
+-- 로그인 안 한 사람(anon)도 trips 권한 검사에서 이 함수를 부름 (늘 null)
+grant execute on function public.trip_role(uuid) to anon, authenticated;
+
+alter table public.trip_members enable row level security;
+
+-- trips: 주인과 동행이 보고 고침. 만들기·지우기는 주인만
+drop policy if exists "trips own" on public.trips;
+drop policy if exists "trips read" on public.trips;
+-- 주인 확인을 먼저 (새로 만드는 여행은 아직 DB에 없어 trip_role 이 null — upsert·insert가 막히지 않게)
+create policy "trips read" on public.trips for select using (auth.uid() = owner_id or public.trip_role(id) is not null);
+drop policy if exists "trips insert own" on public.trips;
+create policy "trips insert own" on public.trips for insert with check (auth.uid() = owner_id);
+drop policy if exists "trips update shared" on public.trips;
+create policy "trips update shared" on public.trips for update
+  using (public.trip_role(id) is not null) with check (public.trip_role(id) is not null);
+drop policy if exists "trips delete own" on public.trips;
+create policy "trips delete own" on public.trips for delete using (auth.uid() = owner_id);
+
+-- 동행이 여행 주인을 자기로 바꾸지 못하게
+create or replace function public.guard_trip_owner()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and new.owner_id is distinct from old.owner_id then
+    raise exception 'cannot change trip owner';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists trips_guard_owner on public.trips;
+create trigger trips_guard_owner before update on public.trips
+  for each row execute function public.guard_trip_owner();
+
+-- trip_days: 주인과 동행 모두 보고 고침 (일차 추가·삭제 포함)
+drop policy if exists "trip_days own" on public.trip_days;
+drop policy if exists "trip_days shared" on public.trip_days;
+create policy "trip_days shared" on public.trip_days for all
+  using (public.trip_role(trip_id) is not null) with check (public.trip_role(trip_id) is not null);
+
+-- trip_members: 함께하는 사람끼리 목록을 봄. 초대는 주인만, 빼기는 주인 또는 본인(나가기)
+drop policy if exists "trip members read" on public.trip_members;
+create policy "trip members read" on public.trip_members for select using (public.trip_role(trip_id) is not null);
+drop policy if exists "trip members invite" on public.trip_members;
+create policy "trip members invite" on public.trip_members for insert
+  with check (public.trip_role(trip_id) = 'owner' and user_id <> auth.uid() and invited_by = auth.uid());
+drop policy if exists "trip members remove" on public.trip_members;
+create policy "trip members remove" on public.trip_members for delete
+  using (public.trip_role(trip_id) = 'owner' or user_id = auth.uid());
+
+-- ── 015 글 공개 범위 ──
+-- 'private'(나만 보기) 글과 그 댓글은 쓴 사람만 본다. 쓴 뒤에도 글쓴이가 바꿀 수 있다.
+
+alter table public.posts add column if not exists visibility text not null default 'public';
+do $$
+begin
+  alter table public.posts add constraint posts_visibility_check check (visibility in ('public', 'private'));
+exception when duplicate_object then null;
+end $$;
+
+drop policy if exists "posts read" on public.posts;
+create policy "posts read" on public.posts for select
+  using (visibility = 'public' or author_id = auth.uid());
+
+-- 공개 범위 바꾸기 (글쓴이만, 다른 칸도 자기 글이면 고칠 수 있음)
+drop policy if exists "posts update own" on public.posts;
+create policy "posts update own" on public.posts for update
+  using (auth.uid() = author_id) with check (auth.uid() = author_id);
+
+-- 댓글·좋아요도 볼 수 있는 글의 것만 (posts 권한을 그대로 따름)
+drop policy if exists "comments read" on public.comments;
+create policy "comments read" on public.comments for select
+  using (exists (select 1 from public.posts p where p.id = post_id));
+drop policy if exists "likes read" on public.likes;
+create policy "likes read" on public.likes for select
+  using (exists (select 1 from public.posts p where p.id = post_id));
+
+-- 피드 보기(post_feed)는 만들 때의 칸만 들고 있어서, 새 칸(visibility)이 보이게 다시 만듦
+drop view if exists public.post_feed;
+create view public.post_feed
+with (security_invoker = true) as
+select
+  p.*,
+  pr.nickname as author_nickname,
+  pr.icon as author_icon,
+  (select count(*) from public.likes l where l.post_id = p.id) as like_count,
+  (select count(*) from public.comments c where c.post_id = p.id) as comment_count
+from public.posts p
+join public.profiles pr on pr.id = p.author_id;
+
+-- ── 016 신고·차단 ──
+-- 신고: 글·댓글·사람·메시지를 신고하면 reports 에 쌓임 (운영자가 대시보드 Table Editor 에서 확인).
+-- 차단: 차단한 사람의 글·댓글이 안 보이고, 서로 메시지·팔로우·동행 초대를 할 수 없다.
+
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  target_type text not null check (target_type in ('post', 'comment', 'user', 'message')),
+  target_id text not null,
+  -- 신고 당한 사람 (글쓴이·댓글 쓴 사람·메시지 보낸 사람) — 운영자가 모아 보기 쉽게
+  target_user uuid references public.profiles (id) on delete set null,
+  reason text not null check (reason in ('spam', 'abuse', 'sexual', 'privacy', 'copyright', 'other')),
+  detail text not null default '' check (char_length(detail) <= 500),
+  status text not null default 'open' check (status in ('open', 'done')),
+  created_at timestamptz not null default now(),
+  unique (reporter_id, target_type, target_id)
+);
+create index if not exists reports_open_idx on public.reports (status, created_at desc);
+
+create table if not exists public.blocks (
+  blocker_id uuid not null references public.profiles (id) on delete cascade,
+  blocked_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+create index if not exists blocks_blocked_idx on public.blocks (blocked_id);
+
+alter table public.reports enable row level security;
+alter table public.blocks enable row level security;
+
+-- 신고는 쓰기만 (내가 한 신고는 다시 볼 수 있음). 처리 상태는 운영자만 바꿈
+drop policy if exists "reports insert own" on public.reports;
+create policy "reports insert own" on public.reports for insert
+  with check (auth.uid() = reporter_id and status = 'open');
+drop policy if exists "reports read own" on public.reports;
+create policy "reports read own" on public.reports for select using (auth.uid() = reporter_id);
+
+drop policy if exists "blocks own" on public.blocks;
+create policy "blocks own" on public.blocks for all
+  using (auth.uid() = blocker_id) with check (auth.uid() = blocker_id);
+
+-- 두 사람 사이에 차단이 있는지 (어느 쪽이든). 정책 안에서 쓰려고 definer — blocks는 본인 것만 보여서
+create or replace function public.is_blocked_between(a uuid, b uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.blocks
+    where (blocker_id = a and blocked_id = b) or (blocker_id = b and blocked_id = a)
+  )
+$$;
+revoke all on function public.is_blocked_between(uuid, uuid) from public, anon;
+grant execute on function public.is_blocked_between(uuid, uuid) to authenticated;
+
+-- 내가 차단한 사람의 글·댓글은 안 보임 (내 글은 늘 보임)
+drop policy if exists "posts read" on public.posts;
+create policy "posts read" on public.posts for select
+  using (
+    (visibility = 'public' or author_id = auth.uid())
+    and not exists (select 1 from public.blocks b where b.blocker_id = auth.uid() and b.blocked_id = author_id)
+  );
+drop policy if exists "comments read" on public.comments;
+create policy "comments read" on public.comments for select
+  using (
+    exists (select 1 from public.posts p where p.id = post_id)
+    and not exists (select 1 from public.blocks b where b.blocker_id = auth.uid() and b.blocked_id = author_id)
+  );
+
+-- 차단 사이에서는 팔로우·동행 초대 안 됨, 차단하면 서로의 팔로우를 끊음
+drop policy if exists "follows write own" on public.follows;
+create policy "follows write own" on public.follows for insert
+  with check (auth.uid() = follower_id and not public.is_blocked_between(follower_id, following_id));
+drop policy if exists "trip members invite" on public.trip_members;
+create policy "trip members invite" on public.trip_members for insert
+  with check (
+    public.trip_role(trip_id) = 'owner' and user_id <> auth.uid() and invited_by = auth.uid()
+    and not public.is_blocked_between(auth.uid(), user_id)
+  );
+
+create or replace function public.after_block()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from public.follows
+  where (follower_id = new.blocker_id and following_id = new.blocked_id)
+     or (follower_id = new.blocked_id and following_id = new.blocker_id);
+  return new;
+end;
+$$;
+drop trigger if exists blocks_after_insert on public.blocks;
+create trigger blocks_after_insert after insert on public.blocks
+  for each row execute function public.after_block();
+
+-- 메시지: 차단 사이에서는 대화를 새로 열거나 보낼 수 없음
+create or replace function public.dm_open(other uuid)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  me uuid := auth.uid();
+  conv uuid;
+begin
+  if me is null then raise exception 'login required'; end if;
+  if other = me then raise exception 'cannot message yourself'; end if;
+  if not exists (select 1 from public.profiles where id = other) then raise exception 'no such user'; end if;
+  if public.is_blocked_between(me, other) then raise exception 'blocked'; end if;
+  select a.conversation_id into conv
+    from public.dm_members a
+    join public.dm_members b on b.conversation_id = a.conversation_id and b.user_id = other
+    where a.user_id = me
+    limit 1;
+  if conv is null then
+    insert into public.dm_conversations default values returning id into conv;
+    insert into public.dm_members (conversation_id, user_id) values (conv, me), (conv, other);
+  end if;
+  return conv;
+end;
+$$;
+
+-- 이 대화의 상대와 차단 사이인지
+create or replace function public.dm_blocked(conversation uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.dm_members o
+    where o.conversation_id = conversation and o.user_id <> auth.uid()
+      and public.is_blocked_between(auth.uid(), o.user_id)
+  )
+$$;
+revoke all on function public.dm_blocked(uuid) from public, anon;
+grant execute on function public.dm_blocked(uuid) to authenticated;
+
+drop policy if exists "dm messages send" on public.dm_messages;
+create policy "dm messages send" on public.dm_messages for insert
+  with check (
+    auth.uid() = sender_id and public.is_dm_member(conversation_id::text) and not deleted
+    and not public.dm_blocked(conversation_id)
+  );

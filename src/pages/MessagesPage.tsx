@@ -24,6 +24,8 @@ import type { DmMessage, DmUser, SavedTrip } from '../types'
 import { TabIcons } from '../components/TabIcons'
 import { UserIcon } from '../components/UserIcon'
 import { serverEnabled } from '../services/supabase'
+import { askReport, confirmBlock, unblock, useBlocked } from '../lib/moderation'
+import { MoreMenu } from './CommunityPage'
 
 type Props = {
   user: SessionUser | null
@@ -307,6 +309,8 @@ function Conversation({
 
   const other = data?.other
   const shareable = trips.filter((item) => item.days.length > 0)
+  const blocked = useBlocked(user.id)
+  const isBlocked = !!other && blocked.some((b) => b.id === other.id)
 
   return (
     <div ref={chatRef} className="wizard dm-page dm-chat">
@@ -319,6 +323,21 @@ function Conversation({
         <button type="button" className="btn small danger" onClick={removeConversation} disabled={!data}>
           {t('대화 삭제')}
         </button>
+        {other && serverEnabled && (
+          <MoreMenu
+            label={t('{name}님 더보기', { name: other.nickname })}
+            items={[
+              {
+                label: t('신고'),
+                onSelect: () =>
+                  askReport({ type: 'user', id: other.id, userId: other.id, label: t('{name}님과의 대화', { name: other.nickname }) }),
+              },
+              isBlocked
+                ? { label: t('차단 해제'), onSelect: () => void unblock(user.id, other.id) }
+                : { label: t('차단'), danger: true, onSelect: () => void confirmBlock(user.id, other) },
+            ]}
+          />
+        )}
       </header>
 
       <div ref={listRef} className="dm-messages">
@@ -414,6 +433,7 @@ function Conversation({
         </div>
       )}
 
+      {isBlocked && <p className="notice error-notice">{t('차단한 사용자에게는 메시지를 보낼 수 없어요. [⋯]에서 차단을 해제할 수 있어요.')}</p>}
       <form className="dm-compose" onSubmit={send}>
         <div className="dm-attach">
           <button

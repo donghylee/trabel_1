@@ -203,6 +203,9 @@ export type FeedAuthor = { id?: string; nickname: string; icon: string }
 
 export type FeedComment = { id: string; author: FeedAuthor; text: string; postedAt: string }
 
+/** 글 공개 범위 — private(나만 보기)는 쓴 사람만 봄 (supabase/migrations/015_post_visibility.sql) */
+export type PostVisibility = 'public' | 'private'
+
 export type FeedPost = {
   id: string
   author: FeedAuthor
@@ -218,6 +221,8 @@ export type FeedPost = {
   video?: string
   /** 다른 사람들이 누른 좋아요 수 (내가 누른 것은 따로 기억해서 더함) */
   likeCount: number
+  /** 나만 보기 글이면 'private' (없으면 전체 공개) */
+  visibility?: PostVisibility
   /** 게시물에 처음부터 있던 댓글 (내가 단 댓글은 따로 기억해서 붙임) */
   comments: FeedComment[]
   postedAt: string
