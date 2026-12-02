@@ -3,15 +3,17 @@ import type { SessionUser } from '../lib/auth'
 import { deletePhotos, uploadFile, uploadPhotos } from '../lib/photos'
 import {
   deleteServerPost,
+  fetchFollowingPosts,
   fetchPostsByNickname,
   fetchServerPosts,
   fetchTaggedPosts,
   insertServerPost,
   loadPosts,
   savePosts,
+  setServerPostVisibility,
 } from '../lib/posts'
 import { serverEnabled } from '../services/supabase'
-import type { FeedPost } from '../types'
+import type { FeedPost, PostVisibility } from '../types'
 
 type NewPost = Omit<FeedPost, 'id' | 'postedAt' | 'author' | 'likeCount' | 'comments'>
 
@@ -21,8 +23,15 @@ type NewPost = Omit<FeedPost, 'id' | 'postedAt' | 'author' | 'likeCount' | 'comm
  * publish·remove는 실패하면 안내 문구를 돌려줌 (성공이면 null).
  * mine이면 로그인한 사람이 올린 글만 (마이페이지).
  * tag(#태그)나 nickname(@닉네임)을 주면 서버에서 그 글을 따로 받아 tagged로 (서버가 없으면 tagged는 늘 null — 화면에서 거름).
+ * following이면 내가 팔로우하는 사람들의 글을 tagged로.
  */
-export function usePosts(user: SessionUser | null, mine = false, tag: string | null = null, nickname: string | null = null) {
+export function usePosts(
+  user: SessionUser | null,
+  mine = false,
+  tag: string | null = null,
+  nickname: string | null = null,
+  following = false,
+) {
   const authorId = mine ? (user?.id ?? null) : undefined
   const [posts, setPosts] = useState<FeedPost[]>(() =>
     serverEnabled ? [] : loadPosts().filter((p) => authorId === undefined || p.author.id === authorId),
@@ -34,16 +43,21 @@ export function usePosts(user: SessionUser | null, mine = false, tag: string | n
 
   useEffect(() => {
     setTagged(null)
-    if (!serverEnabled || (!tag && !nickname)) return
+    const followingOf = following ? user?.id : undefined
+    if (!serverEnabled || (!tag && !nickname && !followingOf)) return
     let cancelled = false
-    const load = nickname ? fetchPostsByNickname(nickname) : fetchTaggedPosts(tag!)
+    const load = nickname
+      ? fetchPostsByNickname(nickname)
+      : tag
+        ? fetchTaggedPosts(tag)
+        : fetchFollowingPosts(followingOf!)
     load.then((list) => {
       if (!cancelled) setTagged(list ?? [])
     })
     return () => {
       cancelled = true
     }
-  }, [tag, nickname])
+  }, [tag, nickname, following, user?.id])
 
   useEffect(() => {
     if (!serverEnabled) return
@@ -118,5 +132,15 @@ export function usePosts(user: SessionUser | null, mine = false, tag: string | n
     return true
   }
 
-  return { posts, tagged, loading, loadFailed, publish, remove }
+  /** 공개 범위 바꾸기 (서버 글만 — 이 브라우저에만 있는 글은 원래 나만 봄). 성공하면 true */
+  async function changeVisibility(postId: string, visibility: PostVisibility): Promise<boolean> {
+    if (!serverEnabled || !(await setServerPostVisibility(postId, visibility))) return false
+    const apply = (list: FeedPost[]) =>
+      list.map((p) => (p.id === postId ? { ...p, visibility: visibility === 'private' ? visibility : undefined } : p))
+    setPosts(apply)
+    setTagged((prev) => prev && apply(prev))
+    return true
+  }
+
+  return { posts, tagged, loading, loadFailed, publish, remove, changeVisibility }
 }

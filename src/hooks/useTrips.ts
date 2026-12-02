@@ -26,7 +26,7 @@ function useServerTrips(user: SessionUser | null) {
   useEffect(() => {
     if (!userId) return
     let cancelled = false
-    fetchServerTrips(userId).then((trips) => {
+    fetchServerTrips().then((trips) => {
       if (cancelled) return
       lastPushed.current = trips ?? []
       setState({ userId, trips: trips ?? [] })
