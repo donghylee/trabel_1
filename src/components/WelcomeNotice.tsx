@@ -49,6 +49,9 @@ export default function WelcomeNotice() {
           {t('더 추가 되었으면 하는 기능이 있을 경우에는')}
           <br />
           {t('카카오톡으로 연락 주시면 답변 드리겠습니다.')}
+          <br />
+          <br />
+          {t('구글 로그인의 경우 브랜드 인증이 어려워 앱 이름 대신에 다른 이름이 출력되는 현상이 있습니다.')}
         </p>
         <label className="welcome-hide">
           <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />
