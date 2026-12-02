@@ -9,7 +9,8 @@ import type { SessionUser } from '../lib/auth'
 import { usePosts } from '../hooks/usePosts'
 import { useSwipe } from '../hooks/useSwipe'
 import { routeNote } from '../services/routes'
-import type { Bookmark, FeedPost, SavedDay, SavedTrip } from '../types'
+import type { Bookmark, DmUser, FeedPost, SavedDay, SavedTrip } from '../types'
+import { listFollows } from '../lib/follows'
 import { UserIcon } from '../components/UserIcon'
 import { PostCard } from './CommunityPage'
 import ScheduleView from '../components/ScheduleView'
@@ -36,6 +37,8 @@ type Props = {
   isBookmarked: (postId: string) => boolean
   onToggleBookmark: (post: FeedPost) => void
   onOpenCommunity: () => void
+  /** [팔로잉] 목록에서 누른 사람의 글을 커뮤니티에서 보기 */
+  onOpenPerson: (nickname: string) => void
   /** 내 여행 [공유] — 커뮤니티 글쓰기로 바로 */
   onPostTrip: (trip: SavedTrip) => void
   selection: MyPageSelection
@@ -230,6 +233,54 @@ export function SharedTripDetail({
   )
 }
 
+/** 마이페이지 맨 위 [팔로잉] — 내가 팔로우한 사람 (4줄까지 보이고 나머지는 스크롤) */
+function FollowingList({ userId, onOpen }: { userId: string; onOpen: (nickname: string) => void }) {
+  const [users, setUsers] = useState<DmUser[] | null>(null)
+  // 스크롤 위치 표시: 기본 스크롤바 대신 반투명 원 하나 (0~1, 넘칠 때만)
+  const [scroll, setScroll] = useState<number | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const measure = () => {
+    const el = listRef.current
+    const room = el ? el.scrollHeight - el.clientHeight : 0
+    setScroll(el && room > 0 ? el.scrollTop / room : null)
+  }
+  useEffect(() => {
+    let cancelled = false
+    listFollows(userId, 'following').then((list) => !cancelled && setUsers(list ?? []))
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
+  useLayoutEffect(measure, [users])
+  return (
+    <section className="wizard mypage following-box" aria-labelledby="following-title">
+      <h2 id="following-title" className="wizard-title">
+        {t('팔로잉')} {users && users.length > 0 && <span className="following-count">{users.length}</span>}
+      </h2>
+      {users === null ? (
+        <p className="hint">{t('불러오는 중…')}</p>
+      ) : users.length === 0 ? (
+        <p className="hint">{t('아직 팔로우한 사람이 없어요.')}</p>
+      ) : (
+        <div className="following-scroll">
+          <ul ref={listRef} className="following-list" onScroll={measure}>
+            {users.map((u) => (
+              <li key={u.id}>
+                <button type="button" className="person-list-item" onClick={() => onOpen(u.nickname)}>
+                  <UserIcon icon={u.icon} size="small" /> {u.nickname}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {scroll !== null && (
+            <span className="following-dot" aria-hidden="true" style={{ '--pos': scroll } as CSSProperties} />
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export default function MyPage({
   section = 'all',
   trips,
@@ -240,6 +291,7 @@ export default function MyPage({
   isBookmarked,
   onToggleBookmark,
   onOpenCommunity,
+  onOpenPerson,
   onPostTrip,
   selection,
   onSelect,
@@ -414,6 +466,7 @@ export default function MyPage({
   // 여행 목록
   return (
     <>
+      {section === 'all' && user && serverEnabled && <FollowingList userId={user.id} onOpen={onOpenPerson} />}
       {section === 'all' && (
         <div className="wizard mypage my-trips">
           <div className="schedule-head">

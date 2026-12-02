@@ -171,6 +171,8 @@ export default function App() {
   const [focusPost, setFocusPost] = useState<string | null>(() => screenOfUrl(window.location.href)?.post ?? null)
   // 마이페이지·찜한 여행 [공유]로 커뮤니티 글쓰기를 열 여행
   const [writeTrip, setWriteTrip] = useState<SavedTrip | null>(null)
+  // 마이페이지 [팔로잉]에서 누른 사람 — 커뮤니티에서 그 사람의 글을 바로 보여 줌
+  const [openPerson, setOpenPerson] = useState<string | null>(null)
   const [dmTrip, setDmTrip] = useState<{ trip: SavedTrip; from: DmUser; dayNumber: number | null } | null>(null)
   const inbox = useInbox(user)
 
@@ -654,6 +656,8 @@ export default function App() {
             onMessage={(author) => void openDm(author)}
             writeTrip={writeTrip}
             onWriteTripUsed={() => setWriteTrip(null)}
+            initialPerson={openPerson}
+            onInitialPersonUsed={() => setOpenPerson(null)}
           />
         </main>
       ) : view === 'messages' ? (
@@ -719,6 +723,10 @@ export default function App() {
             isBookmarked={bookmarks.isBookmarked}
             onToggleBookmark={bookmarks.toggle}
             onOpenCommunity={() => setView('community')}
+            onOpenPerson={(nickname) => {
+              setOpenPerson(nickname)
+              setView('community')
+            }}
             onPostTrip={(trip) => {
               setWriteTrip(trip)
               setView('community')
