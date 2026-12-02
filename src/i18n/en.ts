@@ -264,6 +264,7 @@ export const en: Record<string, string> = {
   '추가로 기능은 계속해서 추가 될 예정입니다.': 'More features will keep being added.',
   '더 추가 되었으면 하는 기능이 있을 경우에는': 'If there\'s a feature you\'d like to see,',
   '카카오톡으로 연락 주시면 답변 드리겠습니다.': 'contact us on KakaoTalk and we\'ll get back to you.',
+  '구글 로그인의 경우 브랜드 인증이 어려워 앱 이름 대신에 다른 이름이 출력되는 현상이 있습니다.': 'With Google sign-in, another name may be shown instead of the app name because brand verification is not yet complete.',
   '창을 닫기 전까지 다시 보지 않기': 'Don\'t show again until I close this window',
   'ID를 입력해 주세요.': 'Please enter your ID.',
   'PW를 입력해 주세요.': 'Please enter your password.',
