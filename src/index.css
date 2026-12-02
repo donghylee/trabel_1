@@ -651,7 +651,7 @@ button, input, select { font: inherit; color: inherit; }
 .page-dots button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.6; }
 .page-dots button[aria-current]::before { width: 20px; border-radius: 4px; background: var(--accent); opacity: 1; }
 /* 내 여행 — 아래 올린 글(.feed)과 같은 폭 */
-.my-trips { max-width: 470px; }
+.my-trips, .following-box { max-width: 470px; }
 .mypage-posts { margin-top: 4px; }
 /* 옆으로 끌어서 넘기는 곳 — 위아래 스크롤만 브라우저에 맡기고, 끄는 동안 글자가 선택되지 않게 */
 .swipe-area { touch-action: pan-y; user-select: none; }
@@ -1769,6 +1769,22 @@ button.write-trip:hover { border-color: var(--strong); }
 .report-dialog textarea { resize: vertical; }
 .private-badge { white-space: nowrap; }
 .radio-inline { display: flex; gap: 16px; flex-wrap: wrap; }
+/* 마이페이지 [팔로잉] — 배경 없이, 제목은 헤더 [마이페이지]와 같은 크기 */
+.following-box { background: transparent; border: none; }
+.following-box .wizard-title { font-size: 14px; font-weight: 600; }
+.following-count { color: var(--muted); }
+/* 2칸으로 4줄(8명)까지 보이고 나머지는 스크롤 (한 줄 = 28px). 기본 스크롤바는 숨기고 반투명 원(.following-dot)으로 위치 표시 */
+.following-scroll { position: relative; }
+.following-list { list-style: none; margin: 0; padding: 0; max-height: calc(28px * 4); overflow-y: auto; scrollbar-width: none;
+  display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 28px; column-gap: 16px; padding-right: 16px; } /* 2칸 × 4줄, 오른쪽은 원 자리 */
+.following-list .person-list-item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.following-list::-webkit-scrollbar { display: none; }
+.following-list .person-list-item { height: 28px; padding-top: 0; padding-bottom: 0; font-size: 14px; font-weight: 600; } /* 제목 [팔로잉]과 같은 글씨 */
+.following-dot {
+  position: absolute; right: 2px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--text); opacity: 0.25; pointer-events: none;
+  top: calc(var(--pos) * (100% - 10px));
+}
 .shared-badge { margin-right: 6px; color: var(--accent); font-weight: 600; }
 .companion-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .companion-list li { display: flex; align-items: center; gap: 8px; }

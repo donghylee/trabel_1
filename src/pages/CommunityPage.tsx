@@ -43,6 +43,9 @@ type Props = {
   writeTrip?: SavedTrip | null
   /** writeTrip을 받아 썼음 — 다음에 커뮤니티에 올 때 다시 열리지 않게 */
   onWriteTripUsed?: () => void
+  /** 마이페이지 [팔로잉]에서 누른 사람 — 처음부터 그 사람의 글을 보여 줌 */
+  initialPerson?: string | null
+  onInitialPersonUsed?: () => void
 }
 
 /** 여행 일정을 공유하는 피드 — 사람들이 올린 글(서버, 없으면 이 브라우저). 올라온 글이 하나도 없을 때만 예시 게시물(getMockFeed) */
@@ -56,13 +59,15 @@ export default function CommunityPage({
   onMessage,
   writeTrip,
   onWriteTripUsed,
+  initialPerson,
+  onInitialPersonUsed,
 }: Props) {
   const [filter, setFilter] = useState<string | null>(null)
   const [sharing, setSharing] = useState<SavedTrip | null>(null)
   // 고른 태그 (#도쿄) — 태그 검색·많이 쓰인 태그·글의 태그를 눌러서
   const [tag, setTag] = useState<string | null>(null)
   // 고른 사람 (@닉네임) — 검색·글쓴이 닉네임·글 속 @닉네임을 눌러서. 태그와 동시에 고르지는 않음
-  const [person, setPerson] = useState<string | null>(null)
+  const [person, setPerson] = useState<string | null>(initialPerson ?? null)
   const [tagText, setTagText] = useState('')
   // "@닉네임"으로 찾았는데 가입한 회원이 아니면 안내
   const [searchNotice, setSearchNotice] = useState<string | null>(null)
@@ -75,6 +80,7 @@ export default function CommunityPage({
   const [writing, setWriting] = useState(() => !!writeTrip && !!user)
   useEffect(() => {
     if (writeTrip) onWriteTripUsed?.()
+    if (initialPerson) onInitialPersonUsed?.()
     // 처음 열릴 때 한 번만 받아 씀
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
