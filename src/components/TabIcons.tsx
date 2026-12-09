@@ -34,6 +34,28 @@ export const TabIcons = {
       <path d="M9 6l6 6-6 6" />
     </svg>
   ),
+  // 순서 바꾸기 위·아래, 검색, 바깥 링크 ↗
+  up: (
+    <svg {...svgProps} strokeWidth={2.2}>
+      <path d="M6 15l6-6 6 6" />
+    </svg>
+  ),
+  down: (
+    <svg {...svgProps} strokeWidth={2.2}>
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  ),
+  search: (
+    <svg {...svgProps} strokeWidth={2}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </svg>
+  ),
+  external: (
+    <svg {...svgProps} strokeWidth={2}>
+      <path d="M7 17L17 7M9 7h8v8" />
+    </svg>
+  ),
   plus: (
     <svg {...svgProps} strokeWidth={2.2}>
       <path d="M12 5v14M5 12h14" />

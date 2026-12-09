@@ -208,16 +208,18 @@ export default function CommunityPage({
           ))}
           <button
             type="button"
-            className={`chip chip-search ${searchOpen ? 'active' : ''}`}
+            className={`icon-btn chip-search ${searchOpen ? 'active' : ''}`}
+            aria-label={t('검색')}
+            title={t('검색')}
             aria-expanded={searchOpen}
             aria-controls="tag-search-panel"
             onClick={() => setSearchOpen((open) => !open)}
           >
-            {t('검색')}
+            {TabIcons.search}
           </button>
           <button
             type="button"
-            className="chip chip-write"
+            className="btn small primary chip-write"
             onClick={() => {
               if (!user) {
                 setLoginNeeded(true)
@@ -227,6 +229,7 @@ export default function CommunityPage({
               setWriting(true)
             }}
           >
+            {TabIcons.plus}
             {t('글쓰기')}
           </button>
         </div>
