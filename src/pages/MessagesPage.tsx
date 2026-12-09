@@ -37,12 +37,14 @@ type Props = {
   onOpen: (conversationId: string | null) => void
   onLogin: () => void
   onOpenCommunity: () => void
+  /** 상대 아이콘·닉네임을 누르면 그 사람의 개인 페이지로 */
+  onOpenProfile: (nickname: string) => void
   /** 메시지로 받은(보낸) 일정을 지도 화면으로 */
   onViewTrip: (trip: SavedTrip, from: DmUser) => void
 }
 
 /** 메시지함 — 대화 목록, 또는 열어 둔 대화 */
-export default function MessagesPage({ user, inbox, trips, openId, onOpen, onLogin, onOpenCommunity, onViewTrip }: Props) {
+export default function MessagesPage({ user, inbox, trips, openId, onOpen, onLogin, onOpenCommunity, onOpenProfile, onViewTrip }: Props) {
   if (!user) {
     return (
       <div className="wizard dm-page">
@@ -66,6 +68,7 @@ export default function MessagesPage({ user, inbox, trips, openId, onOpen, onLog
         onBack={() => onOpen(null)}
         onRead={inbox.refresh}
         onViewTrip={onViewTrip}
+        onOpenProfile={onOpenProfile}
       />
     )
   }
@@ -124,6 +127,7 @@ function Conversation({
   onBack,
   onRead,
   onViewTrip,
+  onOpenProfile,
 }: {
   user: SessionUser
   conversationId: string
@@ -132,6 +136,7 @@ function Conversation({
   /** 읽음 표시 뒤 메시지함 숫자를 다시 셈 */
   onRead: () => void
   onViewTrip: (trip: SavedTrip, from: DmUser) => void
+  onOpenProfile: (nickname: string) => void
 }) {
   const [data, setData] = useState<{ other: DmUser; messages: DmMessage[] } | null>(null)
   const [failed, setFailed] = useState(false)
@@ -318,23 +323,34 @@ function Conversation({
         <button type="button" className="icon-btn dm-round-btn" onClick={onBack} aria-label={t('메시지 목록으로')}>
           {TabIcons.back}
         </button>
-        {other && <UserIcon icon={other.icon} name={other.nickname} size="medium" />}
-        <strong className="dm-chat-name">{other?.nickname ?? ''}</strong>
-        <button type="button" className="btn small danger" onClick={removeConversation} disabled={!data}>
-          {t('대화 삭제')}
-        </button>
-        {other && serverEnabled && (
+        {other ? (
+          <button type="button" className="dm-chat-person" onClick={() => onOpenProfile(other.nickname)}>
+            <UserIcon icon={other.icon} name={other.nickname} size="medium" />
+            <span className="dm-chat-name">
+              <strong>{other.nickname}</strong>
+              <span className="hint">{t('프로필 보기')}</span>
+            </span>
+          </button>
+        ) : (
+          <span className="dm-chat-name" />
+        )}
+        {other && (
           <MoreMenu
             label={t('{name}님 더보기', { name: other.nickname })}
             items={[
-              {
-                label: t('신고'),
-                onSelect: () =>
-                  askReport({ type: 'user', id: other.id, userId: other.id, label: t('{name}님과의 대화', { name: other.nickname }) }),
-              },
-              isBlocked
-                ? { label: t('차단 해제'), onSelect: () => void unblock(user.id, other.id) }
-                : { label: t('차단'), danger: true, onSelect: () => void confirmBlock(user.id, other) },
+              { label: t('대화 삭제'), danger: true, onSelect: () => void removeConversation() },
+              ...(serverEnabled
+                ? [
+                    {
+                      label: t('신고'),
+                      onSelect: () =>
+                        askReport({ type: 'user', id: other.id, userId: other.id, label: t('{name}님과의 대화', { name: other.nickname }) }),
+                    },
+                    isBlocked
+                      ? { label: t('차단 해제'), onSelect: () => void unblock(user.id, other.id) }
+                      : { label: t('차단'), danger: true, onSelect: () => void confirmBlock(user.id, other) },
+                  ]
+                : []),
             ]}
           />
         )}
@@ -352,6 +368,11 @@ function Conversation({
             const videos = m.photos.filter(isDmVideo)
             return (
               <li key={m.id} className={`dm-msg ${mine ? 'mine' : ''}`}>
+                {!mine && other && (
+                  <button type="button" className="dm-msg-icon" onClick={() => onOpenProfile(other.nickname)} aria-label={t('{name}님 개인 페이지', { name: other.nickname })}>
+                    <UserIcon icon={other.icon} name={other.nickname} size="small" />
+                  </button>
+                )}
                 {m.deleted ? (
                   <p className="dm-bubble deleted">{t('삭제된 메시지입니다.')}</p>
                 ) : (

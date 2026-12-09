@@ -12,6 +12,7 @@ import { routeNote } from '../services/routes'
 import type { Bookmark, DmUser, FeedPost, SavedDay, SavedTrip } from '../types'
 import { listFollows } from '../lib/follows'
 import { UserIcon } from '../components/UserIcon'
+import { TabIcons } from '../components/TabIcons'
 import { PostCard } from './CommunityPage'
 import ScheduleView from '../components/ScheduleView'
 import ShareDialog from '../components/ShareDialog'
@@ -37,7 +38,7 @@ type Props = {
   isBookmarked: (postId: string) => boolean
   onToggleBookmark: (post: FeedPost) => void
   onOpenCommunity: () => void
-  /** [팔로잉] 목록에서 누른 사람의 글을 커뮤니티에서 보기 */
+  /** [팔로잉] 목록·[내 페이지 보기]에서 누른 사람의 개인 페이지로 */
   onOpenPerson: (nickname: string) => void
   /** 내 여행 [공유] — 커뮤니티 글쓰기로 바로 */
   onPostTrip: (trip: SavedTrip) => void
@@ -466,7 +467,22 @@ export default function MyPage({
   // 여행 목록
   return (
     <>
-      {section === 'all' && user && serverEnabled && <FollowingList userId={user.id} onOpen={onOpenPerson} />}
+      {section === 'all' && user && serverEnabled && (
+        <>
+          {/* 내 개인 페이지 (다른 사람에게 보이는 모습) */}
+          <button type="button" className="my-profile-link" onClick={() => onOpenPerson(user.nickname)}>
+            <UserIcon icon={user.icon} name={user.nickname} size="medium" />
+            <span className="my-profile-text">
+              <strong>{user.nickname}</strong>
+              <span className="hint">{t('내 페이지 보기')}</span>
+            </span>
+            <span className="my-profile-caret" aria-hidden="true">
+              {TabIcons.next}
+            </span>
+          </button>
+          <FollowingList userId={user.id} onOpen={onOpenPerson} />
+        </>
+      )}
       {section === 'all' && (
         <div className="wizard mypage my-trips">
           <div className="schedule-head">

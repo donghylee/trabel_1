@@ -8,6 +8,7 @@ import ConfirmHost from './components/ConfirmDialog'
 import ReportHost from './components/ReportDialog'
 import InstallButton from './components/InstallButton'
 import MessagesPage from './pages/MessagesPage'
+import ProfilePage from './pages/ProfilePage'
 import MyPage, { SharedTripDetail, type MyPageSelection } from './pages/MyPage'
 import SaveDialog from './components/SaveDialog'
 import ScheduleView from './components/ScheduleView'
@@ -58,11 +59,11 @@ const initialInput: TripInput = {
 /** 지금 만들고 있는 일정이 어느 여행의 몇 일차인지 (저장 대화상자 기본값) */
 type Editing = { tripId: string; dayNumber: number }
 
-type View = 'planner' | 'mypage' | 'bookmarks' | 'community' | 'messages' | 'login'
+type View = 'planner' | 'mypage' | 'bookmarks' | 'community' | 'messages' | 'login' | 'profile'
 
 // 보고 있던 화면 — 새 버전을 받아 앱이 저절로 새로고침돼도 같은 화면으로 돌아오게 (이 탭에서만 기억)
 const SCREEN_KEY = 'trip-route-planner:screen'
-type Screen = { view: View; selection: MyPageSelection; /** 열어 둔 메시지 대화 */ dm?: string | null }
+type Screen = { view: View; selection: MyPageSelection; /** 열어 둔 메시지 대화 */ dm?: string | null; /** 보고 있는 개인 페이지 (닉네임) */ profile?: string | null }
 
 // 만들던 일정 — 새로고침하거나 앱을 다시 열어도 이어서 만들 수 있게 이 기기에 둠
 const DRAFT_KEY = 'trip-route-planner:draft:v1'
@@ -98,9 +99,12 @@ function loadDraft(): Draft | null {
 /**
  * 알림을 눌러 연 주소 → 갈 화면 (public/push-sw.js)
  * /?dm=대화 id · /?post=내 글 id (좋아요·댓글) · /?trip=여행 id&day=일차 (일정 10분 전)
+ * /?u=닉네임 — 개인 페이지 링크 ([프로필 공유])
  */
 function screenOfUrl(url: string): (Screen & { post?: string }) | null {
   const q = new URL(url, window.location.origin).searchParams
+  const profile = q.get('u')
+  if (profile) return { view: 'profile', selection: null, profile }
   const dm = q.get('dm')
   if (dm) return { view: 'messages', selection: null, dm }
   const post = q.get('post')
@@ -172,23 +176,23 @@ export default function App() {
   // 마이페이지·찜한 여행 [공유]로 커뮤니티 글쓰기를 열 여행
   const [writeTrip, setWriteTrip] = useState<SavedTrip | null>(null)
   // 마이페이지 [팔로잉]에서 누른 사람 — 커뮤니티에서 그 사람의 글을 바로 보여 줌
-  const [openPerson, setOpenPerson] = useState<string | null>(null)
+  const [profileOf, setProfileOf] = useState<string | null>(() => loadScreen().profile ?? null)
   const [dmTrip, setDmTrip] = useState<{ trip: SavedTrip; from: DmUser; dayNumber: number | null } | null>(null)
   const inbox = useInbox(user)
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(SCREEN_KEY, JSON.stringify({ view, selection: myPageSelection, dm: dmOpen } satisfies Screen))
+      sessionStorage.setItem(SCREEN_KEY, JSON.stringify({ view, selection: myPageSelection, dm: dmOpen, profile: profileOf } satisfies Screen))
     } catch {
       // 저장하지 못해도 앱은 그대로
     }
-  }, [view, myPageSelection, dmOpen])
+  }, [view, myPageSelection, dmOpen, profileOf])
 
   // 화면을 옮길 때마다 브라우저 기록에 남겨 뒤로가기(휴대폰 뒤로 제스처)로 직전 화면에 돌아감.
   // 같은 화면 안에서 일차만 바꾸는 것은 기록을 늘리지 않고 덮어씀
   const step = view === 'planner' && phase === 'input' ? wizardStep : null
-  const screen = { view, selection: myPageSelection, dm: dmOpen, phase, step }
-  const screenKey = JSON.stringify([view, myPageSelection?.tripId, myPageSelection?.bookmark, dmOpen, phase, step])
+  const screen = { view, selection: myPageSelection, dm: dmOpen, profile: profileOf, phase, step }
+  const screenKey = JSON.stringify([view, myPageSelection?.tripId, myPageSelection?.bookmark, dmOpen, profileOf, phase, step])
   const historyKey = useRef<string | null>(null)
   useEffect(() => {
     const state = { ...screen, key: screenKey }
@@ -216,6 +220,7 @@ export default function App() {
       setView(s.view)
       setMyPageSelection(s.selection ?? null)
       setDmOpen(s.dm ?? null)
+      setProfileOf(s.profile ?? null)
       setDmTrip(null)
       if (s.phase) setPhase(s.phase)
       if (typeof s.step === 'number') setWizardStep(s.step)
@@ -235,6 +240,7 @@ export default function App() {
       if (!opened) return
       setDmTrip(null)
       setDmOpen(opened.dm ?? null)
+      setProfileOf(opened.profile ?? null)
       setMyPageSelection(opened.selection)
       setFocusPost(opened.post ?? null)
       setView(opened.view)
@@ -285,6 +291,12 @@ export default function App() {
     setDmTrip(null)
     setDmOpen(id)
     setView('messages')
+  }
+
+  /** 개인 페이지 열기 (커뮤니티·메시지·팔로우 목록에서 닉네임·아이콘을 눌러) */
+  function openProfile(nickname: string) {
+    setProfileOf(nickname)
+    setView('profile')
   }
 
   const country = findCountry(input.countryCode)
@@ -478,7 +490,7 @@ export default function App() {
       : t('{country} 하루 일정', { country: country?.name ?? '' })
   // 지도가 나오는 화면은 창 전체 폭, 나머지는 가운데 카드 폭
   const wide =
-    view === 'login' || view === 'community'
+    view === 'login' || view === 'community' || view === 'profile'
       ? false
       : view === 'messages'
         ? !!dmTrip
@@ -519,7 +531,7 @@ export default function App() {
             </button>
             <div
               ref={pagesMenuRef}
-              className={`tab-menu nav-page ${view === 'mypage' || view === 'bookmarks' || view === 'community' || view === 'messages' ? 'active' : ''}`}
+              className={`tab-menu nav-page ${view === 'mypage' || view === 'bookmarks' || view === 'community' || view === 'messages' || view === 'profile' ? 'active' : ''}`}
             >
               <button type="button" onClick={() => setView('community')}>
                 {view === 'mypage'
@@ -656,8 +668,22 @@ export default function App() {
             onMessage={(author) => void openDm(author)}
             writeTrip={writeTrip}
             onWriteTripUsed={() => setWriteTrip(null)}
-            initialPerson={openPerson}
-            onInitialPersonUsed={() => setOpenPerson(null)}
+            onOpenProfile={openProfile}
+          />
+        </main>
+      ) : view === 'profile' && profileOf ? (
+        <main className="app-main">
+          <ProfilePage
+            key={profileOf}
+            nickname={profileOf}
+            user={user}
+            isBookmarked={bookmarks.isBookmarked}
+            onToggleBookmark={bookmarks.toggle}
+            onRequireLogin={() => setView('login')}
+            onMessage={(person) => void openDm(person)}
+            onOpenProfile={openProfile}
+            onOpenAccount={() => setView('login')}
+            onBack={() => (window.history.length > 1 ? window.history.back() : setView('community'))}
           />
         </main>
       ) : view === 'messages' ? (
@@ -684,6 +710,7 @@ export default function App() {
               onOpen={setDmOpen}
               onLogin={() => setView('login')}
               onOpenCommunity={() => setView('community')}
+              onOpenProfile={openProfile}
               onViewTrip={(trip, from) => setDmTrip({ trip, from, dayNumber: null })}
             />
           )}
@@ -723,10 +750,7 @@ export default function App() {
             isBookmarked={bookmarks.isBookmarked}
             onToggleBookmark={bookmarks.toggle}
             onOpenCommunity={() => setView('community')}
-            onOpenPerson={(nickname) => {
-              setOpenPerson(nickname)
-              setView('community')
-            }}
+            onOpenPerson={openProfile}
             onPostTrip={(trip) => {
               setWriteTrip(trip)
               setView('community')

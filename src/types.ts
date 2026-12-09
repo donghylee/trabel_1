@@ -234,7 +234,7 @@ export type Bookmark = { postId: string; author: FeedAuthor; trip: SavedTrip; sa
 // 다이렉트 메시지 — 서버 테이블은 supabase/migrations/004_direct_messages.sql
 
 /** 메시지 상대·보낸 사람 (계정 ID가 꼭 있음) */
-export type DmUser = { id: string; nickname: string; icon: string }
+export type DmUser = { id: string; nickname: string; icon: string; /** 개인 페이지 소개 글 (findProfile만 채움) */ bio?: string }
 
 export type DmMessage = {
   id: string

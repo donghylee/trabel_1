@@ -94,6 +94,20 @@ export async function fetchTaggedPosts(tag: string): Promise<FeedPost[] | null> 
     .map(toPost)
 }
 
+/** [함께한 여행] — 이 사람이 주인·동행인 여행을 다른 사람이 공개로 올린 글 (017_profile_page.sql). 실패하면 null */
+export async function fetchTogetherPosts(personId: string): Promise<FeedPost[] | null> {
+  if (!supabase) return null
+  const { data: ids, error } = await supabase.rpc('together_post_ids', { person: personId })
+  if (error) return null
+  if (!ids?.length) return []
+  const { data, error: feedError } = await supabase
+    .from('post_feed')
+    .select('*')
+    .in('id', ids as string[])
+    .order('created_at', { ascending: false })
+  return feedError || !data ? null : (data as FeedRow[]).map(toPost)
+}
+
 /** 내가 팔로우하는 사람들이 올린 글 (새 글이 앞). 실패하면 null */
 export async function fetchFollowingPosts(me: string): Promise<FeedPost[] | null> {
   if (!supabase) return null
