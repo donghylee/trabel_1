@@ -18,7 +18,9 @@ import {
   resetPassword,
   signUp,
   socialLogIn,
+  updateBio,
   updateIcon,
+  MAX_BIO_LENGTH,
   updateNickname,
   type SessionUser,
   type SocialProvider,
@@ -27,6 +29,7 @@ import { askConfirm } from '../lib/confirm'
 import { serverEnabled } from '../services/supabase'
 import { chooseTheme, themeChoice, type ThemeChoice } from '../lib/theme'
 import { unblock, useBlocked } from '../lib/moderation'
+import { findProfile } from '../lib/follows'
 
 type Props = {
   user: SessionUser | null
@@ -876,12 +879,76 @@ function AccountInfo({
       <h2 className="wizard-title">{t('계정 설정')}</h2>
       <NicknameEditor user={user} shownIcon={pendingIcon ?? user.icon} onUserChange={onUserChange} />
       <IconEditor user={user} pending={pendingIcon} onPendingChange={setPendingIcon} onUserChange={onUserChange} />
+      {/* 소개 글은 서버 프로필에만 (017_profile_page.sql) */}
+      {serverEnabled && <BioEditor user={user} />}
       {/* 알림은 서버 함수가 보내므로 서버가 있을 때만 */}
       {serverEnabled && <NotifySettingsPanel user={user} />}
       <ThemeSettings />
       {serverEnabled && <BlockedUsers user={user} />}
       <DeleteAccount user={user} onDeleted={onDeleted} />
     </section>
+  )
+}
+
+/** 개인 페이지에 보이는 소개 글 (150자까지) */
+function BioEditor({ user }: { user: SessionUser }) {
+  // null: 불러오는 중
+  const [saved, setSaved] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [message, setMessage] = useState<Message>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    findProfile(user.nickname).then((p) => {
+      if (cancelled) return
+      setSaved(p?.bio ?? '')
+      setDraft(p?.bio ?? '')
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user.nickname])
+
+  async function save() {
+    setBusy(true)
+    const next = await updateBio(user, draft)
+    setBusy(false)
+    if (!next) return setMessage({ ok: false, text: t(SAVE_FAILED) })
+    const value = draft.trim().slice(0, MAX_BIO_LENGTH)
+    setSaved(value)
+    setDraft(value)
+    setMessage({ ok: true, text: t('소개를 저장했습니다.') })
+  }
+
+  return (
+    <div className="notify-settings bio-settings">
+      <h3 className="notify-title">
+        <label htmlFor="bio-input">{t('소개')}</label>
+      </h3>
+      <textarea
+        id="bio-input"
+        className="text-input"
+        rows={3}
+        maxLength={MAX_BIO_LENGTH}
+        value={draft}
+        disabled={saved === null}
+        placeholder={saved === null ? t('불러오는 중…') : t('나를 소개해 보세요. (150자까지)')}
+        onChange={(e) => {
+          setDraft(e.target.value)
+          setMessage(null)
+        }}
+      />
+      <div className="bio-actions">
+        <span className="hint">
+          {draft.length}/{MAX_BIO_LENGTH} · {t('개인 페이지에 보여요.')}
+        </span>
+        <button type="button" className="btn small primary" disabled={busy || saved === null || draft.trim() === saved} onClick={save}>
+          {t('저장')}
+        </button>
+      </div>
+      {message && <p className={message.ok ? 'field-ok' : 'field-error'}>{message.text}</p>}
+    </div>
   )
 }
 
