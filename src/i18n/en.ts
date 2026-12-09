@@ -301,6 +301,8 @@ export const en: Record<string, string> = {
   '색 {n}': 'Color {n}',
   // 커뮤니티·글쓰기
   '글쓰기': 'Write',
+  '지도': 'Map',
+  '추가': 'Add',
   '게시': 'Post',
   '올릴 수 있는 여행이 없습니다. [일정 만들기]에서 일정을 만들어 저장하면 커뮤니티에 올릴 수 있습니다.': 'You have no trips to post. Make and save a plan in [Plan a trip], then you can post it to the community.',
   '일정 만들러 가기': 'Go plan a trip',

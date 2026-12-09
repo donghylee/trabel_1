@@ -1,3 +1,4 @@
+import { TabIcons } from './TabIcons'
 import { t } from '../i18n'
 import { googleMapsUrl, openInNewWindow } from '../lib/place'
 import { nearbyKindLabels, toPlace } from '../lib/recommend'
@@ -131,18 +132,20 @@ export default function NearbyPanel({
                 </div>
               </button>
               <a
-                className="btn small gmaps-link"
+                className="btn small ghost gmaps-link"
                 href={googleMapsUrl(rec.poi)}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={openInNewWindow}
                 title={t('Google 지도에서 열기')}
               >
-                {t('Google 지도')} ↗
+                {t('지도')}
+                {TabIcons.external}
               </a>
               {onAdd && (
                 <button type="button" className="btn small" onClick={() => onAdd(toPlace(rec.poi), rec.poi)}>
-                  {t('+ 일정에 추가')}
+                  {TabIcons.plus}
+                  {t('추가')}
                 </button>
               )}
             </li>

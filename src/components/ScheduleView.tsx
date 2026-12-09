@@ -133,7 +133,8 @@ function MoveRow({ leg, country, showSource, buffer }: { leg: Leg; country: Coun
           rel="noopener noreferrer"
           onClick={naver && phone ? openNaverDirections : openInNewWindow}
         >
-          {naver ? t('네이버 지도 길찾기') : t('Google 지도 길찾기')} ↗
+          {naver ? t('네이버 지도 길찾기') : t('Google 지도 길찾기')}
+          {TabIcons.external}
         </a>
       </div>
       {open && (
@@ -794,7 +795,7 @@ export default function ScheduleView({
                       disabled={item.order === 1}
                       onClick={() => editor.onMove(item.place.id, -1)}
                     >
-                      ▲
+                      {TabIcons.up}
                     </button>
                     <button
                       type="button"
@@ -802,7 +803,7 @@ export default function ScheduleView({
                       disabled={item.order === last}
                       onClick={() => editor.onMove(item.place.id, 1)}
                     >
-                      ▼
+                      {TabIcons.down}
                     </button>
                   </div>
                   )}
