@@ -1816,3 +1816,89 @@ span.post-tag { color: inherit; }
 .write-video-add { width: auto; padding: 0 16px; }
 .post-author-name { border: none; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-align: left; }
 .post-author-name:hover { text-decoration: underline; }
+
+/* ===== 깔끔한 화면 정리 (이모티콘 대신 모양·글자로, 버튼·카드·안내 통일) ===== */
+/* 버튼: 높이 통일(36 / 작은 버튼 30), 보조 버튼은 테두리 없는 ghost */
+.btn {
+  min-height: 36px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.btn.small { min-height: 30px; padding: 0 12px; font-size: 13px; }
+.btn:not(:disabled):hover { background: var(--bg); border-color: var(--border-strong); }
+.btn.primary:not(:disabled):hover { background: #e55f00; border-color: #e55f00; }
+.btn.ghost { border-color: transparent; background: none; color: var(--subtle-text); }
+.btn.ghost:not(:disabled):hover { background: var(--subtle-bg); border-color: transparent; color: var(--text); }
+.btn.danger { border-color: transparent; background: none; }
+.btn.danger:not(:disabled):hover { background: var(--error-soft); border-color: transparent; }
+.chip { min-height: 28px; padding: 0 12px; font-size: 13px; color: var(--subtle-text); }
+.chip.active { font-weight: 600; }
+
+/* 카드: 테두리는 옅게, 아주 얕은 그림자 (어두운 화면은 그림자 없음) */
+.wizard, .trip-card, .post, .choice-card {
+  border-color: color-mix(in srgb, var(--border) 70%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.03);
+}
+:root[data-theme='dark'] :is(.wizard, .trip-card, .post, .choice-card) { box-shadow: none; border-color: var(--border); }
+.choice-card.selected { border-color: var(--strong); }
+.trip-card { padding: 20px; gap: 12px; background: var(--panel); }
+/* 카드 버튼 줄은 구분선 아래, 삭제·나가기는 오른쪽 끝으로 떼어 둠 */
+.trip-card-actions { justify-content: flex-start; gap: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
+.trip-card-actions .danger { margin-left: auto; }
+
+/* 안내: 머리 이모티콘 대신 왼쪽 색 줄 */
+.notice.success { border-color: transparent; border-left: 3px solid var(--success); }
+.notice.error-notice { border-color: transparent; border-left: 3px solid var(--error); }
+.notice.editing-notice { border-color: transparent; border-left: 3px solid var(--purple-text); }
+.warning { border-left-width: 3px; border-left-color: var(--error); }
+.tips { border-color: transparent; border-left: 3px solid var(--accent); }
+.shared-badge, .private-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.private-badge { background: var(--subtle-bg); color: var(--subtle-text); }
+
+/* 별점: ⭐ 대신 주황 ★ 글자 */
+.star { color: var(--accent); }
+
+/* 빼기·닫기 선 아이콘 */
+.remove-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; }
+.remove-btn svg { width: 16px; height: 16px; }
+.remove-btn:hover { background: var(--subtle-bg); color: var(--text); }
+
+/* 시간표: 이모티콘 표시 대신 모양 — 식사는 빨간 테두리 원, 숙소는 보라 네모 */
+.stop-time { font-variant-numeric: tabular-nums; }
+.stop-marker.meal-empty { width: 18px; height: 18px; margin: 0 6px; background: var(--panel); border: 3px solid var(--meal); }
+.stop-marker.lodging-mark { width: 18px; height: 18px; margin: 0 6px; border-radius: 4px; background: #7c3aed; }
+.timeline-stop.lodging .stop-marker.lodging-mark { background: #7c3aed; }
+.move-icon, .move-toggle .move-icon { font-size: inherit; font-weight: 600; }
+/* 사진 없는 장소 썸네일: 종류 이름 글자 */
+.stop-thumb { font-size: 11px; font-weight: 600; color: var(--subtle-text); background: var(--subtle-bg); text-align: center; line-height: 1.2; }
+
+/* 숙소 단계 아이콘 자리: 보라 네모 */
+.lodging-icon { width: 14px; height: 14px; flex-shrink: 0; border-radius: 4px; background: #7c3aed; }
+
+/* 지도 마커: 글자 없는 마커는 모양으로 */
+.map-pin.lodging span { border-radius: 8px; }
+.map-pin.poi span { background: radial-gradient(circle, #f59e0b 0 4px, #fff 5px); }
+.map-pin.candidate span::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+
+/* 프로필: 이름 첫 글자 + 색 원 */
+.user-icon.initial { color: #fff; font-weight: 700; }
+.user-icon.initial.small { font-size: 11px; }
+.user-icon.initial.medium { font-size: 15px; }
+.user-icon.initial.large { font-size: 26px; }
+.icon-choice { border: none; border-radius: 50%; color: #fff; font-size: 16px; font-weight: 700; max-width: 44px; }
+.icon-choice.selected { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--strong); }

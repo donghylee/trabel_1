@@ -22,7 +22,7 @@ export default function LodgingStep({ country, near, lodging, startFromLodging, 
 
       {lodging ? (
         <div className="lodging-card">
-          <span className="lodging-icon">🏨</span>
+          <span className="lodging-icon" aria-hidden="true" />
           <div className="lodging-body">
             <div className="place-option-name">{lodging.name}</div>
             {lodging.address && <div className="hint">{lodging.address}</div>}

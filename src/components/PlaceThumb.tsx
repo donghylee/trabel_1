@@ -1,17 +1,7 @@
 import { useEffect, useState } from 'react'
 import { placePhoto } from '../services/placePhotos'
-import type { Place, PlaceCategory } from '../types'
-
-/** 사진이 없을 때 대신 보여 줄 장소 종류 아이콘 */
-const categoryIcons: Record<PlaceCategory, string> = {
-  sight: '🏛️',
-  museum: '🖼️',
-  shopping: '🛍️',
-  nature: '🌳',
-  food: '🍜',
-  cafe: '☕',
-  lodging: '🏨',
-}
+import { categoryLabel } from '../data/catalog'
+import type { Place } from '../types'
 
 /** 시간표 방문지 옆 작은 사진 (Wanderlog처럼) */
 export default function PlaceThumb({ place }: { place: Place }) {
@@ -32,7 +22,7 @@ export default function PlaceThumb({ place }: { place: Place }) {
     <img className="stop-thumb" src={url} alt="" loading="lazy" />
   ) : (
     <span className="stop-thumb" aria-hidden="true">
-      {categoryIcons[place.category]}
+      {categoryLabel(place.category)}
     </span>
   )
 }

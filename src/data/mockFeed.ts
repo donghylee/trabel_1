@@ -65,11 +65,11 @@ function trip(id: string, name: string, countryCode: string, days: SavedDay[]): 
 }
 
 const users: Record<string, FeedAuthor> = {
-  mina: { nickname: '미나의여행일지', icon: '🌸' },
-  jun: { nickname: '준이네', icon: '🐻' },
-  soo: { nickname: '수빈', icon: '🧳' },
-  hoon: { nickname: '뚜벅이훈', icon: '🤠' },
-  yuna: { nickname: 'yuna_trip', icon: '🦊' },
+  mina: { nickname: '미나의여행일지', icon: '' },
+  jun: { nickname: '준이네', icon: '' },
+  soo: { nickname: '수빈', icon: '' },
+  hoon: { nickname: '뚜벅이훈', icon: '' },
+  yuna: { nickname: 'yuna_trip', icon: '' },
 }
 
 /** 예시 게시물 — 지금 언어로 만든다 (언어마다 한 번만 만들어 같은 객체를 씀) */
@@ -99,7 +99,7 @@ function buildFeed(): FeedPost[] {
           dinner: restaurant(t('긴자 스시'), 35.6717, 139.765),
         }),
       ]),
-      caption: t('첫 도쿄 여행 동선 공유해요! 아사쿠사는 아침 일찍 가야 사람이 적어요 ☺️'),
+      caption: t('첫 도쿄 여행 동선 공유해요! 아사쿠사는 아침 일찍 가야 사람이 적어요'),
       tags: [t('도쿄'), t('2박3일'), t('첫해외여행')],
       likeCount: 128,
       comments: [
@@ -134,7 +134,7 @@ function buildFeed(): FeedPost[] {
         }),
         day('JP', 2, ['umeda-sky', 'tsutenkaku'], { lodging: namba, end: '17:00' }),
       ]),
-      caption: t('먹는 게 남는 거! 구로몬 시장은 점심 전에 가면 덜 붐벼요 🍣'),
+      caption: t('먹는 게 남는 거! 구로몬 시장은 점심 전에 가면 덜 붐벼요'),
       tags: [t('오사카'), t('먹방'), t('1박2일')],
       likeCount: 214,
       comments: [
@@ -154,7 +154,7 @@ function buildFeed(): FeedPost[] {
           end: '20:00',
         }),
       ]),
-      caption: t('광안리 야경으로 마무리하는 코스 🌊 해동용궁사는 오전이 예뻐요'),
+      caption: t('광안리 야경으로 마무리하는 코스 해동용궁사는 오전이 예뻐요'),
       tags: [t('부산'), t('바다'), t('야경')],
       likeCount: 92,
       comments: [],

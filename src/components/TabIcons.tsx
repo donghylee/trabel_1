@@ -11,6 +11,12 @@ const svgProps = {
 } as const
 
 export const TabIcons = {
+  // 빼기·닫기 ✕
+  close: (
+    <svg {...svgProps} strokeWidth={2}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  ),
   // 메시지: 뒤로가기 ←, 사진·일정 보내기 +
   back: (
     <svg {...svgProps} strokeWidth={2.2}>

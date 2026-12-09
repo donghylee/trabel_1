@@ -31,7 +31,9 @@ export type SessionUser = {
   needsConsent?: boolean
 }
 
-export const DEFAULT_ICON = '🙂'
+/** 프로필 색 — 이름 첫 글자를 이 색 원 위에 (흰 글자와 대비 확보한 진한 색만) */
+export const ICON_COLORS = ['#f86a07', '#e11d48', '#7c3aed', '#2563eb', '#0e7490', '#047857', '#b45309', '#475569']
+export const DEFAULT_ICON = ICON_COLORS[0]
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 

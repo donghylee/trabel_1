@@ -286,7 +286,7 @@ export default function CommunityPage({
             <p className="tag-active">
               <strong>@{person}</strong> {t('님의 글')}
               <button type="button" className="link-btn" onClick={() => chooseTag(null)}>
-                {t('✕ 전체 보기')}
+                {t('필터 지우기')}
               </button>
             </p>
             {serverEnabled && (
@@ -298,7 +298,7 @@ export default function CommunityPage({
           <p className="tag-active">
             <strong>#{tag}</strong> {t('태그가 달린 글')}
             <button type="button" className="link-btn" onClick={() => chooseTag(null)}>
-              {t('✕ 전체 보기')}
+              {t('필터 지우기')}
             </button>
           </p>
         )}
@@ -462,7 +462,7 @@ function PersonHeader({
   return (
     <section className="person-head" aria-label={t('{name}님 프로필', { name: person.nickname })}>
       <div className="person-row">
-        <UserIcon icon={person.icon} size="medium" />
+        <UserIcon icon={person.icon} name={person.nickname} size="medium" />
         <strong className="person-name">{person.nickname}</strong>
         <button
           type="button"
@@ -526,7 +526,7 @@ function PersonHeader({
               {list.users.map((u) => (
                 <li key={u.id}>
                   <button type="button" className="person-list-item" onClick={() => onPerson(u.nickname)}>
-                    <UserIcon icon={u.icon} size="small" /> {u.nickname}
+                    <UserIcon icon={u.icon} name={u.nickname} size="small" /> {u.nickname}
                   </button>
                 </li>
               ))}
@@ -941,7 +941,7 @@ export function PostCard({
   return (
     <article className="post" id={`post-${post.id}`}>
       <header className="post-head">
-        <UserIcon icon={post.author.icon} size="medium" />
+        <UserIcon icon={post.author.icon} name={post.author.nickname} size="medium" />
         <div className="post-author">
           {onPerson ? (
             <button type="button" className="post-author-name" onClick={() => onPerson(post.author.nickname)}>
@@ -951,7 +951,7 @@ export function PostCard({
             <strong>{post.author.nickname}</strong>
           )}
           <span className="hint">
-            {post.visibility === 'private' && <span className="private-badge">🔒 {t('나만 보기')} · </span>}
+            {post.visibility === 'private' && <span className="private-badge">{t('나만 보기')} · </span>}
             {country?.name ?? post.trip.countryCode} · {t('{n}일 일정', { n: post.trip.days.length })}
           </span>
         </div>
@@ -1021,7 +1021,7 @@ export function PostCard({
       )}
 
       {savedNotice && saved && (
-        <p className="notice success post-login">{t('🔖 마이페이지 [찜한 여행]에 추가했습니다.')}</p>
+        <p className="notice success post-login">{t('마이페이지 [찜한 여행]에 추가했습니다.')}</p>
       )}
 
       <div className="post-body">

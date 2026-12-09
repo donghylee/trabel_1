@@ -139,7 +139,7 @@ export default function SaveDialog({ country, trips, defaultTripId, defaultDayNu
         )}
         {closed.length > 0 && (
           <p className="hint error">
-            ⚠️ {t('{n}일차는 쉬는 날인 곳이 있어요: {names}', { n: dayNumber, names: closed.map((p) => p.name).join(', ') })}
+            {t('{n}일차는 쉬는 날인 곳이 있어요: {names}', { n: dayNumber, names: closed.map((p) => p.name).join(', ') })}
           </p>
         )}
 

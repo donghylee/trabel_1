@@ -12,11 +12,12 @@ import {
   openInNewWindow,
   openNaverDirections,
 } from '../lib/place'
-import { nearbyKindIcons, rankNearby, toPlace } from '../lib/recommend'
+import { rankNearby, toPlace } from '../lib/recommend'
 import { mealLabels } from '../lib/schedule'
 import type { Tip } from '../lib/tips'
 import { STAY_OPTIONS, formatDuration, toHHMM, toMinutes } from '../lib/time'
-import { formatDistance, formatFare, modeIcons, modeLabels, pathStyles, recommendedOption } from '../lib/travel'
+import { TabIcons } from './TabIcons'
+import { formatDistance, formatFare, modeLabels, pathStyles, recommendedOption } from '../lib/travel'
 import { PaceFields } from './steps/TimeStep'
 import type {
   Adjustment,
@@ -102,7 +103,7 @@ function optionText(option: TravelOption, country: Country, showSource: boolean)
   return parts.join(' · ')
 }
 
-/** 이동 구간 — 평소엔 "🚇 15분 · 1.2km" 한 줄, 누르면 요금·추천·다른 수단까지 */
+/** 이동 구간 — 평소엔 "대중교통 15분 · 1.2km" 한 줄, 누르면 요금·추천·다른 수단까지 */
 /** buffer: 시간 단계에서 정한 이동 여유 (시간표에는 이동 시간에 더해져 있음) */
 function MoveRow({ leg, country, showSource, buffer }: { leg: Leg; country: Country; showSource: boolean; buffer: number }) {
   const [open, setOpen] = useState(false)
@@ -115,7 +116,7 @@ function MoveRow({ leg, country, showSource, buffer }: { leg: Leg; country: Coun
     <div className="move-row">
       <div className="move-line">
         <button type="button" className="move-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="move-icon">{modeIcons[best.mode]}</span>
+          <span className="move-icon">{t(modeLabels[best.mode])}</span>
           <span>
             {formatDuration(best.minutes)} · {formatDistance(best.meters)}
             {buffer > 0 && <span className="move-buffer"> · {t('여유 +{d}', { d: formatDuration(buffer) })}</span>}
@@ -365,7 +366,7 @@ export default function ScheduleView({
         } else {
           markers.push({
             id: item.place.id,
-            label: '🏨',
+            label: '',
             title: `${t('숙소')} · ${item.place.name}`,
             subtitle: time,
             position: item.place.location,
@@ -380,7 +381,7 @@ export default function ScheduleView({
             id: chosen.id,
             label: '',
             title: `${t(mealLabels[item.meal])} · ${chosen.name}`,
-            subtitle: `${chosen.reviewCount > 0 ? `⭐ ${chosen.rating.toFixed(1)} (${chosen.reviewCount.toLocaleString()}) · ` : ''}${toHHMM(item.start)} ~ ${toHHMM(item.end)}`,
+            subtitle: `${chosen.reviewCount > 0 ? `★ ${chosen.rating.toFixed(1)} (${chosen.reviewCount.toLocaleString()}) · ` : ''}${toHHMM(item.start)} ~ ${toHHMM(item.end)}`,
             position: item.restaurant.location,
             variant: 'meal',
           })
@@ -391,9 +392,9 @@ export default function ScheduleView({
       if (markers.some((m) => m.id === rec.poi.id)) continue
       markers.push({
         id: rec.poi.id,
-        label: nearbyKindIcons[rec.poi.kind],
+        label: '',
         title: rec.poi.name,
-        subtitle: `⭐ ${rec.poi.rating.toFixed(1)} (${rec.poi.reviewCount.toLocaleString()}) · ${t('도보 {n}분', { n: rec.walkMinutes })}`,
+        subtitle: `★ ${rec.poi.rating.toFixed(1)} (${rec.poi.reviewCount.toLocaleString()}) · ${t('도보 {n}분', { n: rec.walkMinutes })}`,
         position: rec.poi.location,
         variant: 'poi',
       })
@@ -549,7 +550,7 @@ export default function ScheduleView({
           {schedule.overMinutes > 0 && (
             <div className="warning">
               <p>
-                ⚠️ {t('종료 시각({time})보다', { time: toHHMM(schedule.limitAt) })}{' '}
+                {t('종료 시각({time})보다', { time: toHHMM(schedule.limitAt) })}{' '}
                 <strong>{formatDuration(schedule.overMinutes)}</strong> {t('늦게 끝납니다.')}
                 {editor && ` ${t('아래 중 하나를 고르면 바로 다시 계산합니다.')}`}
               </p>
@@ -571,7 +572,7 @@ export default function ScheduleView({
                 const { text, button } = tipLine(tip)
                 return (
                   <li key={text}>
-                    <span>💡 {text}</span>
+                    <span>{text}</span>
                     {button && (
                       <button type="button" className="btn small" onClick={button.onClick}>
                         {button.label}
@@ -592,12 +593,12 @@ export default function ScheduleView({
               {/* 순서를 바꾸거나 장소를 더한 뒤에도 언제든 다시 최적화 */}
               <button
                 type="button"
-                className="btn small"
+                className="btn small ghost"
                 disabled={!isCustomOrder}
                 title={isCustomOrder ? undefined : t('이미 최적 순서입니다')}
                 onClick={editor.onResetOrder}
               >
-                🔀 {t('경로 최적화')}
+                {t('경로 최적화')}
               </button>
             </div>
           )}
@@ -648,7 +649,7 @@ export default function ScheduleView({
                     {item.restaurant ? (
                       <span className="stop-marker meal-stop" aria-label={t('식사 장소')} />
                     ) : (
-                      <span className="stop-marker">🍽️</span>
+                      <span className="stop-marker meal-empty" aria-hidden="true" />
                     )}
                     <div className="stop-body">
                       {chosen ? (
@@ -715,7 +716,7 @@ export default function ScheduleView({
                         title={t('일정에서 빼기')}
                         onClick={() => (chosen ? editor.onRemoveMeal(item.meal, item.slot) : editor.onSkipMeal(item.meal))}
                       >
-                        ✕
+                        {TabIcons.close}
                       </button>
                     )}
                   </li>
@@ -732,7 +733,7 @@ export default function ScheduleView({
                     {...hoverProps(item.place.id)}
                   >
                     <span className="stop-time">{toHHMM(item.start)}</span>
-                    <span className="stop-marker">🏨</span>
+                    <span className="stop-marker lodging-mark" aria-hidden="true" />
                     <button type="button" className="stop-body as-link" onClick={() => focusOnMap(item.place.id)}>
                       <div className="stop-name">{item.role === 'depart' ? t('숙소에서 출발') : t('숙소 도착')}</div>
                       <div className="hint">{item.place.name}</div>
@@ -814,7 +815,7 @@ export default function ScheduleView({
                       disabled={last <= 1}
                       onClick={() => editor.onRemovePlace(item.place.id)}
                     >
-                      ✕
+                      {TabIcons.close}
                     </button>
                   )}
                 </li>
@@ -827,7 +828,7 @@ export default function ScheduleView({
             </div>
           )}
           <p className="hint">
-            {routeStatus?.loading ? `🔄 ${t('실제 경로를 불러오는 중…')} ` : ''}
+            {routeStatus?.loading ? `${t('실제 경로를 불러오는 중…')} ` : ''}
             {routeStatus?.note ?? t('이동시간은 거리로 계산한 추정치이고, 지도 경로선은 직선입니다.')}
           </p>
 

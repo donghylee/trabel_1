@@ -1,3 +1,4 @@
+import { TabIcons } from '../TabIcons'
 import { useMemo, useRef, useState } from 'react'
 import { categoryLabel, placesOf } from '../../data/catalog'
 import { useDragReorder } from '../../hooks/useDragReorder'
@@ -201,7 +202,7 @@ export default function PlaceStep({ country, customPlaces, selections, orderFixe
                     </select>
                   </label>
                   <button type="button" className="remove-btn" aria-label={t('{name} 빼기', { name: place.name })} onClick={() => remove(place.id)}>
-                    ✕
+                    {TabIcons.close}
                   </button>
                 </li>
               ))}

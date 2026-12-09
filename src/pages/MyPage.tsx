@@ -73,7 +73,7 @@ function DaySummary({ day }: { day: SavedDay }) {
         {startTime}~{endTime}
       </span>
       <span className="day-route">
-        {lodgingName && '🏨 → '}
+        {lodgingName && `${t('숙소')} → `}
         {placeNames.map(localizePlaceName).join(' → ')}
       </span>
     </span>
@@ -186,12 +186,12 @@ export function SharedTripDetail({
       <h2 className="trip-name">
         {country?.flag} {tripTitle(trip)}
         <span className="bookmark-author">
-          <UserIcon icon={author.icon} />
+          <UserIcon icon={author.icon} name={author.nickname} />
           {author.nickname}
         </span>
       </h2>
       <button type="button" className="btn small" disabled={trip.days.length === 0} onClick={() => (onPost ? onPost() : setSharing(true))}>
-        📤 {t('공유')}
+        {t('공유')}
       </button>
       <div className="day-tabs" role="tablist">
         {trip.days.map((d) => (
@@ -267,7 +267,7 @@ function FollowingList({ userId, onOpen }: { userId: string; onOpen: (nickname: 
             {users.map((u) => (
               <li key={u.id}>
                 <button type="button" className="person-list-item" onClick={() => onOpen(u.nickname)}>
-                  <UserIcon icon={u.icon} size="small" /> {u.nickname}
+                  <UserIcon icon={u.icon} name={u.nickname} size="small" /> {u.nickname}
                 </button>
               </li>
             ))}
@@ -382,12 +382,12 @@ export default function MyPage({
             </button>
           </h2>
         )}
-        <button type="button" className="btn small" disabled={trip.days.length === 0} onClick={() => onPostTrip(trip)}>
-          📤 {t('공유')}
+        <button type="button" className="btn small ghost" disabled={trip.days.length === 0} onClick={() => onPostTrip(trip)}>
+          {t('공유')}
         </button>
         {serverEnabled && user && (
-          <button type="button" className="btn small" onClick={() => setCompanionsOpen(true)}>
-            👥 {t('동행')}
+          <button type="button" className="btn small ghost" onClick={() => setCompanionsOpen(true)}>
+            {t('동행')}
           </button>
         )}
         <div className="day-tabs" role="tablist">
@@ -504,7 +504,7 @@ export default function MyPage({
                         {c?.flag} {tripTitle(item)}
                       </div>
                       <div className="hint">
-                        {shared && <span className="shared-badge">👥 {t('함께하는 여행')}</span>}
+                        {shared && <span className="shared-badge">{t('함께하는 여행')}</span>}
                         {t('{n}일 저장 · 마지막 수정 {date}', { n: item.days.length, date: formatDate(item.updatedAt) })}
                       </div>
                     </button>
@@ -525,8 +525,8 @@ export default function MyPage({
                       <button type="button" className="btn small" onClick={() => onSelect({ tripId: item.id, dayNumber: null })}>
                         {t('일정 보기')}
                       </button>
-                      <button type="button" className="btn small" disabled={item.days.length === 0} onClick={() => onPostTrip(item)}>
-                        📤 {t('공유')}
+                      <button type="button" className="btn small ghost" disabled={item.days.length === 0} onClick={() => onPostTrip(item)}>
+                        {t('공유')}
                       </button>
                       <button
                         type="button"
@@ -583,7 +583,7 @@ export default function MyPage({
             <p className="hint">{t('로그인하면 커뮤니티에서 찜한 여행을 여기서 볼 수 있습니다.')}</p>
           ) : bookmarks.length === 0 ? (
             <p className="hint">
-              {t('아직 찜한 여행이 없습니다. 커뮤니티에서 마음에 드는 여행의 🔖를 누르면 여기에 모입니다.')}{' '}
+              {t('아직 찜한 여행이 없습니다. 커뮤니티에서 마음에 드는 여행의 북마크를 누르면 여기에 모입니다.')}{' '}
               <button type="button" className="link-btn" onClick={onOpenCommunity}>
                 {t('커뮤니티 둘러보기')}
               </button>
@@ -595,7 +595,7 @@ export default function MyPage({
                 return (
                   <li key={b.postId} className="trip-card">
                     <div className="bookmark-author">
-                      <UserIcon icon={b.author.icon} />
+                      <UserIcon icon={b.author.icon} name={b.author.nickname} />
                       <span>{b.author.nickname}</span>
                       <span className="hint">· {t('찜한 날 {date}', { date: formatDate(b.savedAt) })}</span>
                     </div>
@@ -633,7 +633,7 @@ export default function MyPage({
                         {t('일정 보기')}
                       </button>
                       <button type="button" className="btn small" disabled={b.trip.days.length === 0} onClick={() => onPostTrip(b.trip)}>
-                        📤 {t('공유')}
+                        {t('공유')}
                       </button>
                       <button
                         type="button"

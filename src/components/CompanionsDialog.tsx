@@ -86,12 +86,12 @@ export default function CompanionsDialog({
         ) : (
           <ul className="companion-list">
             <li>
-              <UserIcon icon={data.owner.icon} /> <span>{data.owner.nickname}</span>
+              <UserIcon icon={data.owner.icon} name={data.owner.nickname} /> <span>{data.owner.nickname}</span>
               <span className="companion-role">{t('주인')}</span>
             </li>
             {data.members.map((m) => (
               <li key={m.id}>
-                <UserIcon icon={m.icon} /> <span>{m.nickname}</span>
+                <UserIcon icon={m.icon} name={m.nickname} /> <span>{m.nickname}</span>
                 {isOwner && (
                   <button type="button" className="link-btn companion-remove" onClick={() => remove(m.id, m.nickname)}>
                     {t('빼기')}
