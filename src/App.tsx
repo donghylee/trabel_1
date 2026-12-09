@@ -582,7 +582,7 @@ export default function App() {
                   aria-expanded={openMenu === 'account'}
                   onClick={() => setOpenMenu(openMenu === 'account' ? null : 'account')}
                 >
-                  <UserIcon icon={user.icon} />
+                  <UserIcon icon={user.icon} name={user.nickname} />
                   <span className="account-name">{t('{name}님', { name: user.nickname })}</span>
                   <span className="tab-menu-caret">▾</span>
                 </button>
@@ -783,7 +783,7 @@ export default function App() {
                     </button>
                   ) : (
                     <button type="button" className="btn small primary" onClick={() => (user ? setSaveOpen(true) : setLoginNeeded(true))}>
-                      💾 {t('저장')}
+                      {t('저장')}
                     </button>
                   )}
                 </>
@@ -805,7 +805,7 @@ export default function App() {
                 ) : justSaved && editingTrip && editing ? (
                   <div className="notice success">
                     <span>
-                      ✓ <strong>{tripTitle(editingTrip)}</strong> {t('{n}일차로 저장했습니다.', { n: editing.dayNumber })}
+                      <strong>{tripTitle(editingTrip)}</strong> {t('{n}일차로 저장했습니다.', { n: editing.dayNumber })}
                     </span>
                     <span className="notice-actions">
                       <button
@@ -856,7 +856,7 @@ export default function App() {
             <>
               {editingTrip && editing && (
                 <p className="notice editing-notice">
-                  📁 {tripTitle(editingTrip)} · {t('{n}일차 일정을 만드는 중', { n: editing.dayNumber })}
+                  {tripTitle(editingTrip)} · {t('{n}일차 일정을 만드는 중', { n: editing.dayNumber })}
                 </p>
               )}
               <Wizard

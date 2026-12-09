@@ -82,7 +82,7 @@ export default function PlaceMapPanel({
       if (place.id === candidate?.id || isSelected(place)) continue
       list.push({
         id: place.id,
-        label: '📸',
+        label: '',
         title: place.name,
         subtitle: `${categoryLabel(place.category)} · ${t('눌러서 보기')}`,
         position: place.location,
@@ -92,7 +92,7 @@ export default function PlaceMapPanel({
     if (candidate) {
       list.push({
         id: CANDIDATE_MARKER_ID,
-        label: '📍',
+        label: '',
         title: candidate.name,
         subtitle: candidate.address || categoryLabel(candidate.category),
         position: candidate.location,
@@ -130,7 +130,6 @@ export default function PlaceMapPanel({
 
       {candidate && (
         <div className="candidate-card">
-          <span className="candidate-icon">📍</span>
           <div className="candidate-body">
             <div>
               <span className="place-option-name">{candidate.name}</span>{' '}
@@ -162,7 +161,7 @@ export default function PlaceMapPanel({
                 return (
                   <li key={place.id} className={candidate?.id === place.id ? 'previewing' : ''}>
                     <button type="button" className="famous-name as-link" onClick={() => onPreview(place)}>
-                      📸 <span className="place-option-name">{place.name}</span>
+                      <span className="place-option-name">{place.name}</span>
                       <span className="hint">
                         {categoryLabel(place.category)} · {formatDistance(Math.round(distanceMeters(anchor.location, place.location)))}
                       </span>

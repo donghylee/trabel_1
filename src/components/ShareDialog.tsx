@@ -168,7 +168,7 @@ function SendAsMessage({
       {to ? (
         <>
           <div className="share-to">
-            <UserIcon icon={to.icon} />
+            <UserIcon icon={to.icon} name={to.nickname} />
             <strong>{to.nickname}</strong>
             <button type="button" className="link-btn" onClick={() => setTo(null)}>
               {t('바꾸기')}
@@ -203,7 +203,7 @@ function SendAsMessage({
             <div className="share-people">
               {people.map((p) => (
                 <button key={p.id} type="button" className="share-person" onClick={() => setTo(p)}>
-                  <UserIcon icon={p.icon} />
+                  <UserIcon icon={p.icon} name={p.nickname} />
                   <span>{p.nickname}</span>
                 </button>
               ))}

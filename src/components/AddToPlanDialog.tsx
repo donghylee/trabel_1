@@ -29,14 +29,14 @@ export default function AddToPlanDialog({ name, mealChoices, onMeal, onPlace, on
         <div className="dialog-field">
           {(Object.keys(mealLabels) as MealKind[]).map((meal, i) => (
             <button key={meal} type="button" className="btn" autoFocus={i === 0} onClick={() => onMeal(meal)}>
-              🍽️ {t('{meal} 식사', { meal: t(mealLabels[meal]) })}
+              {t('{meal} 식사', { meal: t(mealLabels[meal]) })}
               {mealChoices[meal] && (
                 <div className="hint">{t('지금 고른 {name} 대신 들어갑니다', { name: mealChoices[meal].name })}</div>
               )}
             </button>
           ))}
           <button type="button" className="btn" onClick={onPlace}>
-            📍 {t('일정으로 추가')}
+            {t('일정으로 추가')}
           </button>
         </div>
         <div className="confirm-actions">

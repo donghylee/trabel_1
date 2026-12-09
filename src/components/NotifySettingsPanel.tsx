@@ -66,15 +66,15 @@ export default function NotifySettingsPanel({ user }: { user: SessionUser }) {
     <div className="notify-settings">
       <h3 className="notify-title">{t('알림 설정')}</h3>
       {device === 'needs-install' ? (
-        <p className="notice">{t('🔔 아이폰은 홈 화면에 앱을 설치하면 알림을 받을 수 있어요. (iOS 16.4 이상)')}</p>
+        <p className="notice">{t('아이폰은 홈 화면에 앱을 설치하면 알림을 받을 수 있어요. (iOS 16.4 이상)')}</p>
       ) : device === 'denied' ? (
-        <p className="notice">{t('🔕 알림이 막혀 있어요. 휴대폰(브라우저) 설정에서 PLAN:J 알림을 허용해 주세요.')}</p>
+        <p className="notice">{t('알림이 막혀 있어요. 휴대폰(브라우저) 설정에서 PLAN:J 알림을 허용해 주세요.')}</p>
       ) : device === 'unsupported' ? (
         <p className="hint">{t('이 브라우저에서는 알림을 받을 수 없어요.')}</p>
       ) : (
         device && (
           <div className="notice notify-device">
-            <span>{device === 'on' ? t('🔔 이 기기로 알림을 받고 있어요.') : t('🔔 앱이 꺼져 있어도 알림을 받아 보세요.')}</span>
+            <span>{device === 'on' ? t('이 기기로 알림을 받고 있어요.') : t('앱이 꺼져 있어도 알림을 받아 보세요.')}</span>
             <button type="button" className={`btn small ${device === 'on' ? '' : 'primary'}`} disabled={busy} onClick={toggleDevice}>
               {device === 'on' ? t('이 기기 알림 끄기') : t('이 기기 알림 켜기')}
             </button>

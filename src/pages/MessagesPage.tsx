@@ -78,7 +78,7 @@ export default function MessagesPage({ user, inbox, trips, openId, onOpen, onLog
         <p className="notice error-notice">{t('메시지를 불러오지 못했습니다. 새로고침해 주세요.')}</p>
       ) : inbox.threads.length === 0 ? (
         <p className="hint">
-          {t('아직 주고받은 메시지가 없습니다. 커뮤니티 게시글의 ✉️ 버튼으로 대화를 시작해 보세요.')}{' '}
+          {t('아직 주고받은 메시지가 없습니다. 커뮤니티 게시글의 메시지 버튼으로 대화를 시작해 보세요.')}{' '}
           <button type="button" className="link-btn" onClick={onOpenCommunity}>
             {t('커뮤니티 둘러보기')}
           </button>
@@ -88,7 +88,7 @@ export default function MessagesPage({ user, inbox, trips, openId, onOpen, onLog
           {inbox.threads.map((thread) => (
             <li key={thread.id}>
               <button type="button" className="dm-thread" onClick={() => onOpen(thread.id)}>
-                <UserIcon icon={thread.other.icon} size="medium" />
+                <UserIcon icon={thread.other.icon} name={thread.other.nickname} size="medium" />
                 <span className="dm-thread-text">
                   <strong>{thread.other.nickname}</strong>
                   <span className={`dm-thread-preview ${thread.unread ? 'unread' : ''}`}>
@@ -318,7 +318,7 @@ function Conversation({
         <button type="button" className="icon-btn dm-round-btn" onClick={onBack} aria-label={t('메시지 목록으로')}>
           {TabIcons.back}
         </button>
-        {other && <UserIcon icon={other.icon} size="medium" />}
+        {other && <UserIcon icon={other.icon} name={other.nickname} size="medium" />}
         <strong className="dm-chat-name">{other?.nickname ?? ''}</strong>
         <button type="button" className="btn small danger" onClick={removeConversation} disabled={!data}>
           {t('대화 삭제')}
@@ -424,7 +424,7 @@ function Conversation({
           )}
           {trip && (
             <span className="dm-attachment trip">
-              🗺️ {tripTitle(trip)}
+              {tripTitle(trip)}
               <button type="button" aria-label={t('일정 빼기')} onClick={() => setTrip(null)}>
                 ×
               </button>
@@ -456,7 +456,7 @@ function Conversation({
                     fileRef.current?.click()
                   }}
                 >
-                  📷 {t(serverEnabled ? '사진·영상' : '사진')}
+                  {t(serverEnabled ? '사진·영상' : '사진')}
                 </button>
               </li>
               <li>
@@ -468,7 +468,7 @@ function Conversation({
                     setPickingTrip(true)
                   }}
                 >
-                  🗺️ {t('내 여행 일정')}
+                  {t('내 여행 일정')}
                 </button>
               </li>
             </ul>

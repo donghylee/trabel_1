@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import { googleMapsUrl, openInNewWindow } from '../lib/place'
-import { nearbyKindIcons, nearbyKindLabels, toPlace } from '../lib/recommend'
+import { nearbyKindLabels, toPlace } from '../lib/recommend'
 import { googleEnabled } from '../services/google'
 import { formatDistance } from '../lib/travel'
 import type { Country, NearbyKind, NearbyPlace, Place, Recommendation } from '../types'
@@ -32,7 +32,7 @@ const kindTabs: KindFilter[] = ['all', 'restaurant', 'cafe', 'attraction']
 export function Stars({ rating, reviewCount }: { rating: number; reviewCount: number }) {
   return (
     <span className="stars">
-      ⭐ <strong>{rating.toFixed(1)}</strong> <span className="muted">({reviewCount.toLocaleString()})</span>
+      <span className="star" aria-hidden="true">★</span> <strong>{rating.toFixed(1)}</strong> <span className="muted">({reviewCount.toLocaleString()})</span>
     </span>
   )
 }
@@ -70,7 +70,7 @@ export default function NearbyPanel({
             className={`tab ${kind === k ? 'active' : ''}`}
             onClick={() => onKindChange(k)}
           >
-            {k === 'all' ? t('전체') : `${nearbyKindIcons[k]} ${t(nearbyKindLabels[k])}`}
+            {k === 'all' ? t('전체') : t(nearbyKindLabels[k])}
           </button>
         ))}
       </div>
@@ -120,7 +120,7 @@ export default function NearbyPanel({
               <span className="rec-rank">{i + 1}</span>
               <button type="button" className="rec-body as-link" onClick={() => onFocus(rec.poi.id)}>
                 <div className="rec-name">
-                  {nearbyKindIcons[rec.poi.kind]} {rec.poi.name}
+                  {rec.poi.name} <span className="tag">{t(nearbyKindLabels[rec.poi.kind])}</span>
                 </div>
                 <div className="rec-meta">
                   <Stars rating={rec.poi.rating} reviewCount={rec.poi.reviewCount} />

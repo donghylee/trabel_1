@@ -53,14 +53,14 @@ function rowsOf(day: SavedDay, country: Country | undefined): { range: string; r
         return [{ time: range, text: `${item.order}. ${item.place.name}`, color: COLORS.text, bold: true }]
       case 'meal': {
         const name = item.restaurant?.name ?? day.mealChoices[item.meal]?.name
-        const text = `🍽 ${name ? `${t(mealLabels[item.meal])} · ${name}` : t('{meal} 식사', { meal: t(mealLabels[item.meal]) })}`
+        const text = `${name ? `${t(mealLabels[item.meal])} · ${name}` : t('{meal} 식사', { meal: t(mealLabels[item.meal]) })}`
         return [{ time: range, text, color: COLORS.meal, bold: false }]
       }
       case 'lodging':
         return [
           {
             time: toHHMM(item.role === 'depart' ? item.start : item.end),
-            text: `🏨 ${t(item.role === 'depart' ? '{name} 출발' : '{name} 도착', { name: item.place.name })}`,
+            text: `${t(item.role === 'depart' ? '{name} 출발' : '{name} 도착', { name: item.place.name })}`,
             color: COLORS.muted,
             bold: false,
           },

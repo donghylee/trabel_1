@@ -369,7 +369,7 @@ export function mediaPreview(photos: string[]): string {
 export function previewOf(last: { body: string; photos: string[]; hasTrip: boolean; deleted: boolean }): string {
   if (last.deleted) return t('삭제된 메시지입니다.')
   if (last.body) return last.body
-  if (last.hasTrip) return t('🗺️ 여행 일정')
+  if (last.hasTrip) return t('여행 일정')
   if (last.photos.length) return mediaPreview(last.photos)
   return ''
 }

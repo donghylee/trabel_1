@@ -365,7 +365,7 @@ export default function WriteDialog({ trips, onCancel, onSubmit, onNewPlan, init
                 </label>
                 <label className="radio-row">
                   <input type="radio" name="write-visibility" checked={visibility === 'private'} onChange={() => setVisibility('private')} />
-                  🔒 {t('나만 보기')}
+                  {t('나만 보기')}
                 </label>
               </div>
               {visibility === 'private' && <span className="hint">{t('나만 보기 글은 커뮤니티에서 나에게만 보여요. 나중에 바꿀 수 있어요.')}</span>}

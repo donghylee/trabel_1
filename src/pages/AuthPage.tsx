@@ -7,6 +7,7 @@ import NotifySettingsPanel from '../components/NotifySettingsPanel'
 import { UserIcon } from '../components/UserIcon'
 import {
   DEFAULT_ICON,
+  ICON_COLORS,
   agreeTerms,
   chooseNickname,
   deleteAccount,
@@ -411,16 +412,18 @@ function ProfileStep({ user, onNext }: { user: SessionUser; onNext: (user: Sessi
           {t('프로필 아이콘')} {t('(가입 후 마이페이지에서 이미지로 변경이 가능합니다.)')}
         </label>
         <div className="icon-grid" role="radiogroup" aria-label={t('프로필 아이콘')}>
-          {ICON_CHOICES.map((choice) => (
+          {ICON_COLORS.map((choice, i) => (
             <button
               key={choice}
               type="button"
               role="radio"
               aria-checked={icon === choice}
+              aria-label={t('색 {n}', { n: i + 1 })}
               className={`icon-choice ${icon === choice ? 'selected' : ''}`}
+              style={{ background: choice }}
               onClick={() => setIcon(choice)}
             >
-              {choice}
+              {[...nickname.trim()][0]?.toUpperCase()}
             </button>
           ))}
         </div>
@@ -829,8 +832,6 @@ function SignupForm({ onCancel, onDone }: { onCancel: () => void; onDone: (email
   )
 }
 
-const ICON_CHOICES = ['🙂', '😎', '🥰', '🤠', '🐶', '🐱', '🐻', '🐰', '🦊', '🐼', '✈️', '🧳', '🗺️', '🏖️', '⛰️', '🌸']
-
 /** 올린 사진을 가운데 기준 정사각형 96px로 줄여 data URL로 (localStorage에 넣을 수 있게) */
 function shrinkImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -897,7 +898,7 @@ function BlockedUsers({ user }: { user: SessionUser }) {
         <ul className="companion-list">
           {blocked.map((u) => (
             <li key={u.id}>
-              <UserIcon icon={u.icon} /> <span>{u.nickname}</span>
+              <UserIcon icon={u.icon} name={u.nickname} /> <span>{u.nickname}</span>
               <button
                 type="button"
                 className="link-btn companion-remove"
@@ -1102,7 +1103,7 @@ function NicknameEditor({
 
   return (
     <div className="account-profile">
-      <UserIcon icon={shownIcon} size="large" />
+      <UserIcon icon={shownIcon} name={user.nickname} size="large" />
       <div className="account-main">
         {draft === null ? (
           <div className="account-nickname-row">
@@ -1216,24 +1217,26 @@ function IconEditor({
       {open && (
         <div id="icon-choices" className="icon-choices">
           <div className="icon-grid" role="radiogroup" aria-label={t('프로필 아이콘')}>
-            {ICON_CHOICES.map((icon) => (
+            {ICON_COLORS.map((icon, i) => (
               <button
                 key={icon}
                 type="button"
                 role="radio"
                 aria-checked={shown === icon}
+                aria-label={t('색 {n}', { n: i + 1 })}
                 className={`icon-choice ${shown === icon ? 'selected' : ''}`}
+                style={{ background: icon }}
                 onClick={() => {
                   setPending(icon === current ? null : icon)
                   setMessage(null)
                 }}
               >
-                {icon}
+                {[...user.nickname.trim()][0]?.toUpperCase()}
               </button>
             ))}
           </div>
           <label className="btn small icon-upload">
-            📷 {t('사진 올리기')}
+            {t('사진 올리기')}
             <input
               type="file"
               accept="image/*"

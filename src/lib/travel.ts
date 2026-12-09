@@ -28,12 +28,6 @@ export const modeLabels: Record<TravelMode, string> = {
   taxi: '택시',
 }
 
-export const modeIcons: Record<TravelMode, string> = {
-  walk: '🚶',
-  transit: '🚇',
-  taxi: '🚕',
-}
-
 /** 지도 경로선 스타일 */
 export const pathStyles: Record<TravelMode, { color: string; dashArray?: string }> = {
   walk: { color: '#16a34a', dashArray: '6 8' },

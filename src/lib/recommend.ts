@@ -18,12 +18,6 @@ export const nearbyKindLabels: Record<NearbyKind, string> = {
   attraction: '관광',
 }
 
-export const nearbyKindIcons: Record<NearbyKind, string> = {
-  restaurant: '🍜',
-  cafe: '☕',
-  attraction: '📸',
-}
-
 /** 리뷰 수를 반영한 보정 별점 — "리뷰 2개에 5.0점"이 1등이 되지 않도록 */
 export function adjustedRating(rating: number, reviewCount: number): number {
   return (reviewCount * rating + PRIOR_WEIGHT * PRIOR_RATING) / (reviewCount + PRIOR_WEIGHT)
