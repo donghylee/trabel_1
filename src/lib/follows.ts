@@ -12,12 +12,13 @@ const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`)
 /** 닉네임이 정확히 같은 회원 (대소문자 무시). 없거나 실패하면 null */
 export async function findProfile(nickname: string): Promise<DmUser | null> {
   if (!supabase) return null
-  const { data } = await supabase
-    .from('profiles')
-    .select('id, nickname, icon')
-    .ilike('nickname', escapeLike(nickname.trim()))
-    .maybeSingle<ProfileRow>()
-  return data ? toUser(data) : null
+  const client = supabase
+  const find = (columns: string) =>
+    client.from('profiles').select(columns).ilike('nickname', escapeLike(nickname.trim())).maybeSingle<ProfileRow & { bio?: string }>()
+  const withBio = await find('id, nickname, icon, bio')
+  // 소개 글 칸(017_profile_page.sql)을 아직 만들지 않은 DB — 소개 없이
+  const { data } = withBio.error ? await find('id, nickname, icon') : withBio
+  return data ? { ...toUser(data), bio: data.bio ?? '' } : null
 }
 
 export type FollowStats = { followers: number; following: number; followed: boolean }

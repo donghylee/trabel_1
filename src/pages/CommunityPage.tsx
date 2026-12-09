@@ -3,8 +3,7 @@ import { findCountry, tripTitle } from '../data/catalog'
 import { getMockFeed } from '../data/mockFeed'
 import { t } from '../i18n'
 import { findMembers, type SessionUser } from '../lib/auth'
-import { findProfile, followStats, listFollows, setFollow, type FollowStats } from '../lib/follows'
-import { askReport, confirmBlock, unblock, useBlocked } from '../lib/moderation'
+import { askReport, confirmBlock, useBlocked } from '../lib/moderation'
 import { askConfirm } from '../lib/confirm'
 import { usePosts } from '../hooks/usePosts'
 import {
@@ -43,9 +42,8 @@ type Props = {
   writeTrip?: SavedTrip | null
   /** writeTrip을 받아 썼음 — 다음에 커뮤니티에 올 때 다시 열리지 않게 */
   onWriteTripUsed?: () => void
-  /** 마이페이지 [팔로잉]에서 누른 사람 — 처음부터 그 사람의 글을 보여 줌 */
-  initialPerson?: string | null
-  onInitialPersonUsed?: () => void
+  /** 닉네임·아이콘을 누르면 그 사람의 개인 페이지로 */
+  onOpenProfile: (nickname: string) => void
 }
 
 /** 여행 일정을 공유하는 피드 — 사람들이 올린 글(서버, 없으면 이 브라우저). 올라온 글이 하나도 없을 때만 예시 게시물(getMockFeed) */
@@ -59,15 +57,12 @@ export default function CommunityPage({
   onMessage,
   writeTrip,
   onWriteTripUsed,
-  initialPerson,
-  onInitialPersonUsed,
+  onOpenProfile,
 }: Props) {
   const [filter, setFilter] = useState<string | null>(null)
   const [sharing, setSharing] = useState<SavedTrip | null>(null)
   // 고른 태그 (#도쿄) — 태그 검색·많이 쓰인 태그·글의 태그를 눌러서
   const [tag, setTag] = useState<string | null>(null)
-  // 고른 사람 (@닉네임) — 검색·글쓴이 닉네임·글 속 @닉네임을 눌러서. 태그와 동시에 고르지는 않음
-  const [person, setPerson] = useState<string | null>(initialPerson ?? null)
   const [tagText, setTagText] = useState('')
   // "@닉네임"으로 찾았는데 가입한 회원이 아니면 안내
   const [searchNotice, setSearchNotice] = useState<string | null>(null)
@@ -75,12 +70,11 @@ export default function CommunityPage({
   const [searchOpen, setSearchOpen] = useState(false)
   // [팔로잉] — 내가 팔로우하는 사람들의 글만 (태그·사람과 동시에 고르지는 않음)
   const [followingOnly, setFollowingOnly] = useState(false)
-  const feed = usePosts(user, false, tag, person, followingOnly && !!user)
+  const feed = usePosts(user, false, tag, null, followingOnly && !!user)
   const [writeFor] = useState(() => writeTrip ?? undefined)
   const [writing, setWriting] = useState(() => !!writeTrip && !!user)
   useEffect(() => {
     if (writeTrip) onWriteTripUsed?.()
-    if (initialPerson) onInitialPersonUsed?.()
     // 처음 열릴 때 한 번만 받아 씀
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -100,7 +94,7 @@ export default function CommunityPage({
   const countries = [...new Set(allPosts.map((p) => p.trip.countryCode))]
   const popular = popularTags(allPosts)
   // 태그를 고르면 서버가 찾아 준 글(최근 50개 밖의 예전 글까지). 예시 게시물·서버 없음이면 지금 목록에서 거름
-  const picked = !!(tag || person || (followingOnly && user))
+  const picked = !!(tag || (followingOnly && user))
   const taggedFromServer = picked && !showingSamples ? feed.tagged : null
   const tagLoading = picked && serverEnabled && !showingSamples && feed.tagged === null
   // 서버가 찾아 준 글은 이미 태그로 걸러져 있음 — 그 밖(예시·서버 없음)은 글의 태그와 댓글 속 #태그로 거름
@@ -113,24 +107,18 @@ export default function CommunityPage({
       !blocked.some((b) => b.id === p.author.id) &&
       (!filter || p.trip.countryCode === filter) &&
       (!!taggedFromServer ||
-        ((!tag || hasTag(p, tag)) && (!person || p.author.nickname.toLowerCase() === person.toLowerCase()))),
+        (!tag || hasTag(p, tag))),
   )
 
   function chooseTag(next: string | null) {
     setTag(next)
-    setPerson(null)
     setFollowingOnly(false)
     setTagText('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  function choosePerson(nickname: string) {
-    setPerson(nickname)
-    setTag(null)
-    setFollowingOnly(false)
-    setTagText('')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  // 닉네임(글쓴이·글 속 @닉네임·검색한 @닉네임) → 그 사람의 개인 페이지
+  const choosePerson = onOpenProfile
 
   async function searchTag(e: FormEvent) {
     e.preventDefault()
@@ -176,7 +164,6 @@ export default function CommunityPage({
     setWriting(false)
     setFilter(null)
     setTag(null)
-    setPerson(null)
     setNotice({ ok: true, text: t('커뮤니티에 글을 올렸습니다.') })
     return null
   }
@@ -281,19 +268,6 @@ export default function CommunityPage({
             )}
           </div>
         )}
-        {person && (
-          <>
-            <p className="tag-active">
-              <strong>@{person}</strong> {t('님의 글')}
-              <button type="button" className="link-btn" onClick={() => chooseTag(null)}>
-                {t('필터 지우기')}
-              </button>
-            </p>
-            {serverEnabled && (
-              <PersonHeader key={person} nickname={person} user={user} onPerson={choosePerson} onRequireLogin={onRequireLogin} />
-            )}
-          </>
-        )}
         {tag && (
           <p className="tag-active">
             <strong>#{tag}</strong> {t('태그가 달린 글')}
@@ -328,9 +302,6 @@ export default function CommunityPage({
       {followingOnly && user && !feed.loading && !tagLoading && posts.length === 0 && (
         <p className="hint">{t('팔로우한 사람이 올린 글이 없어요. 글쓴이 닉네임을 눌러 팔로우해 보세요.')}</p>
       )}
-      {person && !feed.loading && !tagLoading && posts.length === 0 && (
-        <p className="hint">{t('@{name}님이 올린 글이 없어요.', { name: person })}</p>
-      )}
       {feed.loadFailed && <p className="notice error-notice">{t('글을 불러오지 못했습니다. 새로고침해 주세요.')}</p>}
       {posts.map((post) => (
         <PostCard
@@ -342,7 +313,7 @@ export default function CommunityPage({
           onRequireLogin={onRequireLogin}
           onShare={setSharing}
           onTag={chooseTag}
-          onPerson={choosePerson}
+          onPerson={post.author.id ? choosePerson : undefined}
           onMessage={
             post.author.id && post.author.id !== user?.id
               ? () => onMessage({ id: post.author.id!, nickname: post.author.nickname, icon: post.author.icon })
@@ -396,145 +367,6 @@ export default function CommunityPage({
         />
       )}
     </div>
-  )
-}
-
-/** @닉네임 화면 위쪽: 팔로워·팔로잉 수(누르면 목록)와 [팔로우] 버튼 */
-function PersonHeader({
-  nickname,
-  user,
-  onPerson,
-  onRequireLogin,
-}: {
-  nickname: string
-  user: SessionUser | null
-  onPerson: (nickname: string) => void
-  onRequireLogin: () => void
-}) {
-  const [person, setPerson] = useState<DmUser | null>(null)
-  const [stats, setStats] = useState<FollowStats | null>(null)
-  const [list, setList] = useState<{ kind: 'followers' | 'following'; users: DmUser[] | null } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const me = user?.id
-  const blocked = useBlocked(me)
-
-  useEffect(() => {
-    let cancelled = false
-    findProfile(nickname).then(async (found) => {
-      if (cancelled || !found) return
-      setPerson(found)
-      const next = await followStats(found.id, me)
-      if (!cancelled) setStats(next)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [nickname, me])
-
-  if (!person || !stats) return null
-  const isMe = person.id === me
-  const isBlocked = blocked.some((b) => b.id === person.id)
-
-  async function toggleFollow() {
-    if (!user || !person || !stats) {
-      onRequireLogin()
-      return
-    }
-    const on = !stats.followed
-    setBusy(true)
-    const ok = await setFollow(user.id, person.id, on)
-    setBusy(false)
-    setFailed(!ok)
-    if (ok) setStats({ ...stats, followed: on, followers: stats.followers + (on ? 1 : -1) })
-  }
-
-  async function openList(kind: 'followers' | 'following') {
-    if (list?.kind === kind) {
-      setList(null)
-      return
-    }
-    setList({ kind, users: null })
-    const users = await listFollows(person!.id, kind)
-    setList((prev) => (prev?.kind === kind ? { kind, users: users ?? [] } : prev))
-  }
-
-  return (
-    <section className="person-head" aria-label={t('{name}님 프로필', { name: person.nickname })}>
-      <div className="person-row">
-        <UserIcon icon={person.icon} name={person.nickname} size="medium" />
-        <strong className="person-name">{person.nickname}</strong>
-        <button
-          type="button"
-          className="link-btn person-count"
-          aria-expanded={list?.kind === 'followers'}
-          onClick={() => openList('followers')}
-        >
-          {t('팔로워 {n}', { n: stats.followers.toLocaleString() })}
-        </button>
-        <button
-          type="button"
-          className="link-btn person-count"
-          aria-expanded={list?.kind === 'following'}
-          onClick={() => openList('following')}
-        >
-          {t('팔로잉 {n}', { n: stats.following.toLocaleString() })}
-        </button>
-        {!isMe && !isBlocked && (
-          <button
-            type="button"
-            className={`btn small ${stats.followed ? '' : 'primary'}`}
-            aria-pressed={stats.followed}
-            disabled={busy}
-            onClick={toggleFollow}
-          >
-            {stats.followed ? t('팔로잉') : t('팔로우')}
-          </button>
-        )}
-        {!isMe && user && (
-          <MoreMenu
-            label={t('{name}님 더보기', { name: person.nickname })}
-            items={[
-              {
-                label: t('신고'),
-                onSelect: () => askReport({ type: 'user', id: person.id, userId: person.id, label: t('@{name}', { name: person.nickname }) }),
-              },
-              isBlocked
-                ? { label: t('차단 해제'), onSelect: () => void unblock(user.id, person.id) }
-                : {
-                    label: t('차단'),
-                    danger: true,
-                    onSelect: async () => {
-                      // 차단하면 서로의 팔로우가 끊기므로 수를 다시 받아 옴
-                      if (await confirmBlock(user.id, person)) setStats((await followStats(person.id, me)) ?? stats)
-                    },
-                  },
-            ]}
-          />
-        )}
-      </div>
-      {isBlocked && <p className="hint">{t('차단한 사용자예요. 이분의 글과 댓글이 보이지 않아요.')}</p>}
-      {failed && <p className="notice error-notice">{t('잠시 후 다시 시도해 주세요.')}</p>}
-      {list && (
-        <div className="person-list">
-          {list.users === null ? (
-            <p className="hint">{t('불러오는 중…')}</p>
-          ) : list.users.length === 0 ? (
-            <p className="hint">{list.kind === 'followers' ? t('아직 팔로워가 없어요.') : t('아직 팔로우한 사람이 없어요.')}</p>
-          ) : (
-            <ul>
-              {list.users.map((u) => (
-                <li key={u.id}>
-                  <button type="button" className="person-list-item" onClick={() => onPerson(u.nickname)}>
-                    <UserIcon icon={u.icon} name={u.nickname} size="small" /> {u.nickname}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </section>
   )
 }
 
@@ -811,6 +643,17 @@ function TaggedText({
 }
 
 /** 게시글 한 개 — 커뮤니티 피드와 마이페이지(내가 올린 글)에서 씀 */
+/** 닉네임 — 누르면 개인 페이지 (onPerson이 없으면 굵은 글자만) */
+function PersonName({ name, onPerson }: { name: string; onPerson?: (nickname: string) => void }) {
+  return onPerson ? (
+    <button type="button" className="post-author-name" onClick={() => onPerson(name)}>
+      {name}
+    </button>
+  ) : (
+    <strong>{name}</strong>
+  )
+}
+
 export function PostCard({
   post,
   user,
@@ -833,7 +676,7 @@ export function PostCard({
   onShare: (trip: SavedTrip) => void
   /** 태그를 누르면 그 태그가 달린 글만 보기 (커뮤니티에서만 — 없으면 태그는 글자로만) */
   onTag?: (tag: string) => void
-  /** 닉네임(글쓴이·글 속 @닉네임)을 누르면 그 사람이 올린 글만 보기 (커뮤니티에서만) */
+  /** 닉네임·아이콘(글쓴이·댓글 작성자·글 속 @닉네임)을 누르면 그 사람의 개인 페이지로 */
   onPerson?: (nickname: string) => void
   /** 다른 사람 글일 때만 (예시 게시물은 계정이 없어서 없음) */
   onMessage?: () => void
@@ -941,7 +784,13 @@ export function PostCard({
   return (
     <article className="post" id={`post-${post.id}`}>
       <header className="post-head">
-        <UserIcon icon={post.author.icon} name={post.author.nickname} size="medium" />
+        {onPerson ? (
+          <button type="button" className="post-author-icon" onClick={() => onPerson(post.author.nickname)} aria-label={t('{name}님 개인 페이지', { name: post.author.nickname })}>
+            <UserIcon icon={post.author.icon} name={post.author.nickname} size="medium" />
+          </button>
+        ) : (
+          <UserIcon icon={post.author.icon} name={post.author.nickname} size="medium" />
+        )}
         <div className="post-author">
           {onPerson ? (
             <button type="button" className="post-author-name" onClick={() => onPerson(post.author.nickname)}>
@@ -1027,7 +876,7 @@ export function PostCard({
       <div className="post-body">
         <strong>{t('좋아요 {n}개', { n: (othersLikes + (liked ? 1 : 0)).toLocaleString() })}</strong>
         <p className="post-caption">
-          <strong>{post.author.nickname}</strong> <span className="post-trip-name">[{tripTitle(post.trip)}]</span>{' '}
+          <PersonName name={post.author.nickname} onPerson={onPerson} /> <span className="post-trip-name">[{tripTitle(post.trip)}]</span>{' '}
           <TaggedText text={post.caption} onTag={onTag} onPerson={onPerson} />
         </p>
         {post.tags.length > 0 && (
@@ -1056,7 +905,7 @@ export function PostCard({
             {visibleComments.map((c) => (
               <li key={c.id} className="post-comment">
                 <span>
-                  <strong>{c.author.nickname}</strong> <TaggedText text={c.text} onTag={onTag} onPerson={onPerson} />{' '}
+                  <PersonName name={c.author.nickname} onPerson={c.author.id ? onPerson : undefined} /> <TaggedText text={c.text} onTag={onTag} onPerson={onPerson} />{' '}
                   <span className="hint">{timeAgo(c.postedAt)}</span>
                 </span>
                 {/* 다른 사람 댓글에는 [⋯] → 신고·차단 */}

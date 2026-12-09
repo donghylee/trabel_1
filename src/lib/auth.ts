@@ -344,7 +344,7 @@ function resetErrorText({ code, status }: { code?: string; status?: number }, se
 /** 내 계정 정보 일부(아이콘·닉네임)를 바꾸고 바뀐 로그인 정보를 돌려줌. 저장에 실패하면 null */
 async function updateProfile(
   session: SessionUser,
-  change: { icon: string } | { nickname: string },
+  change: { icon: string } | { nickname: string } | { bio: string },
 ): Promise<SessionUser | null> {
   if (supabase) {
     const { error } = await supabase.from('profiles').update(change).eq('id', session.id)
@@ -365,6 +365,12 @@ export async function updateIcon(session: SessionUser, icon: string): Promise<Se
   if (next && session.icon && session.icon !== stored) void deletePhotos('avatars', [session.icon])
   return next
 }
+
+/** 개인 페이지 소개 글 (150자까지) */
+export function updateBio(session: SessionUser, bio: string): Promise<SessionUser | null> {
+  return updateProfile(session, { bio: bio.trim().slice(0, MAX_BIO_LENGTH) })
+}
+export const MAX_BIO_LENGTH = 150
 
 export function updateNickname(session: SessionUser, nickname: string): Promise<SessionUser | null> {
   return updateProfile(session, { nickname: nickname.trim() })
