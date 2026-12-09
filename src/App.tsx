@@ -295,6 +295,12 @@ export default function App() {
 
   /** 개인 페이지 열기 (커뮤니티·메시지·팔로우 목록에서 닉네임·아이콘을 눌러) */
   function openProfile(nickname: string) {
+    // 내 닉네임이면 마이페이지(내 페이지 + [내 여행] 탭)로
+    if (user && nickname.toLowerCase() === user.nickname.toLowerCase()) {
+      setMyPageSelection(null)
+      setView('mypage')
+      return
+    }
     setProfileOf(nickname)
     setView('profile')
   }
@@ -682,7 +688,6 @@ export default function App() {
             onRequireLogin={() => setView('login')}
             onMessage={(person) => void openDm(person)}
             onOpenProfile={openProfile}
-            onOpenAccount={() => setView('login')}
             onBack={() => (window.history.length > 1 ? window.history.back() : setView('community'))}
           />
         </main>
@@ -751,6 +756,7 @@ export default function App() {
             onToggleBookmark={bookmarks.toggle}
             onOpenCommunity={() => setView('community')}
             onOpenPerson={openProfile}
+            onMessage={(person) => void openDm(person)}
             onPostTrip={(trip) => {
               setWriteTrip(trip)
               setView('community')

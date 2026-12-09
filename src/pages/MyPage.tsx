@@ -10,10 +10,9 @@ import { usePosts } from '../hooks/usePosts'
 import { useSwipe } from '../hooks/useSwipe'
 import { routeNote } from '../services/routes'
 import type { Bookmark, DmUser, FeedPost, SavedDay, SavedTrip } from '../types'
-import { listFollows } from '../lib/follows'
 import { UserIcon } from '../components/UserIcon'
-import { TabIcons } from '../components/TabIcons'
 import { PostCard } from './CommunityPage'
+import ProfilePage, { type ProfileTab } from './ProfilePage'
 import ScheduleView from '../components/ScheduleView'
 import ShareDialog from '../components/ShareDialog'
 import CompanionsDialog from '../components/CompanionsDialog'
@@ -38,8 +37,10 @@ type Props = {
   isBookmarked: (postId: string) => boolean
   onToggleBookmark: (post: FeedPost) => void
   onOpenCommunity: () => void
-  /** [팔로잉] 목록·[내 페이지 보기]에서 누른 사람의 개인 페이지로 */
+  /** 닉네임·아이콘을 누른 사람의 개인 페이지로 */
   onOpenPerson: (nickname: string) => void
+  /** 내 페이지의 글 상세에서 다른 사람에게 메시지 */
+  onMessage: (person: DmUser) => void
   /** 내 여행 [공유] — 커뮤니티 글쓰기로 바로 */
   onPostTrip: (trip: SavedTrip) => void
   selection: MyPageSelection
@@ -234,54 +235,6 @@ export function SharedTripDetail({
   )
 }
 
-/** 마이페이지 맨 위 [팔로잉] — 내가 팔로우한 사람 (4줄까지 보이고 나머지는 스크롤) */
-function FollowingList({ userId, onOpen }: { userId: string; onOpen: (nickname: string) => void }) {
-  const [users, setUsers] = useState<DmUser[] | null>(null)
-  // 스크롤 위치 표시: 기본 스크롤바 대신 반투명 원 하나 (0~1, 넘칠 때만)
-  const [scroll, setScroll] = useState<number | null>(null)
-  const listRef = useRef<HTMLUListElement>(null)
-  const measure = () => {
-    const el = listRef.current
-    const room = el ? el.scrollHeight - el.clientHeight : 0
-    setScroll(el && room > 0 ? el.scrollTop / room : null)
-  }
-  useEffect(() => {
-    let cancelled = false
-    listFollows(userId, 'following').then((list) => !cancelled && setUsers(list ?? []))
-    return () => {
-      cancelled = true
-    }
-  }, [userId])
-  useLayoutEffect(measure, [users])
-  return (
-    <section className="wizard mypage following-box" aria-labelledby="following-title">
-      <h2 id="following-title" className="wizard-title">
-        {t('팔로잉')} {users && users.length > 0 && <span className="following-count">{users.length}</span>}
-      </h2>
-      {users === null ? (
-        <p className="hint">{t('불러오는 중…')}</p>
-      ) : users.length === 0 ? (
-        <p className="hint">{t('아직 팔로우한 사람이 없어요.')}</p>
-      ) : (
-        <div className="following-scroll">
-          <ul ref={listRef} className="following-list" onScroll={measure}>
-            {users.map((u) => (
-              <li key={u.id}>
-                <button type="button" className="person-list-item" onClick={() => onOpen(u.nickname)}>
-                  <UserIcon icon={u.icon} name={u.nickname} size="small" /> {u.nickname}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {scroll !== null && (
-            <span className="following-dot" aria-hidden="true" style={{ '--pos': scroll } as CSSProperties} />
-          )}
-        </div>
-      )}
-    </section>
-  )
-}
-
 export default function MyPage({
   section = 'all',
   trips,
@@ -293,6 +246,7 @@ export default function MyPage({
   onToggleBookmark,
   onOpenCommunity,
   onOpenPerson,
+  onMessage,
   onPostTrip,
   selection,
   onSelect,
@@ -310,6 +264,8 @@ export default function MyPage({
   // [👥 동행] 창을 연 여행
   const [companionsOpen, setCompanionsOpen] = useState(false)
   const [pageWanted, setPage] = useState(0)
+  // 내 페이지에서 고른 탭 — 여행을 열었다 [목록]으로 돌아와도 그대로
+  const [profileTab, setProfileTab] = useState<ProfileTab>('posts')
   const listRef = useRef<HTMLDivElement>(null)
   // 점을 누르거나 옆으로 밀어서 페이지를 넘기면 목록 맨 위가 보이게
   const goPage = (next: number) => {
@@ -343,11 +299,12 @@ export default function MyPage({
   // 글 목록을 받아 오면 그 글로 한 번 내려 줌
   const postCount = myPosts.posts.length
   useEffect(() => {
-    const el = focusPost ? document.getElementById(`post-${focusPost}`) : null
+    // 내 페이지(서버 로그인)에서는 ProfilePage가 그 글을 열어 줌
+    const el = focusPost && !(user && serverEnabled) ? document.getElementById(`post-${focusPost}`) : null
     if (!el) return
     el.scrollIntoView({ behavior: 'smooth', block: 'start' })
     onPostFocused?.()
-  }, [focusPost, postCount, onPostFocused])
+  }, [focusPost, postCount, onPostFocused, user])
   const trip = section === 'all' && !selection?.bookmark ? trips.find((x) => x.id === selection?.tripId) : undefined
   const bookmark = selection?.bookmark ? bookmarks?.find((b) => b.postId === selection.tripId) : undefined
 
@@ -464,26 +421,129 @@ export default function MyPage({
     )
   }
 
+  // 내 여행 목록 (마이페이지 [내 여행] 탭, 서버가 없거나 로그인 전이면 카드 하나)
+  const tripList = (
+    <>
+    {!loggedIn ? (
+      <p className="hint">
+        {t('로그인하면 저장한 여행을 볼 수 있습니다.')}{' '}
+        <button type="button" className="link-btn" onClick={onLogin}>
+          {t('로그인하기')}
+        </button>
+      </p>
+    ) : trips.length === 0 ? (
+      <p className="hint">
+        {t('아직 저장한 여행이 없습니다. 일정을 만든 뒤 결과 화면의 [저장] 버튼으로 1일차, 2일차처럼 저장할 수 있습니다.')}
+      </p>
+    ) : (
+      // 옆으로 끌거나 밀면 다음·이전 페이지 — 페이지들을 가로로 이어 붙여 옆 페이지가 바로 따라옴
+      <div ref={listRef} className="swipe-area trip-pages" style={{ height: listHeight }} {...swipe.handlers}>
+      <div ref={trackRef} className="swipe-track" style={swipe.trackStyle}>
+      {pages.map((pageTrips, i) => (
+      <ul key={i} className="trip-list" inert={i !== page}>
+        {pageTrips.map((item) => {
+          const c = findCountry(item.countryCode)
+          // 동행으로 초대받은 여행 — 지우는 대신 나가기
+          const shared = !!user && !!item.ownerId && item.ownerId !== user.id
+          return (
+            <li key={item.id} className="trip-card">
+              <button type="button" className="trip-card-main as-link" onClick={() => onSelect({ tripId: item.id, dayNumber: null })}>
+                <div className="trip-card-title">
+                  {c?.flag} {tripTitle(item)}
+                </div>
+                <div className="hint">
+                  {shared && <span className="shared-badge">{t('함께하는 여행')}</span>}
+                  {t('{n}일 저장 · 마지막 수정 {date}', { n: item.days.length, date: formatDate(item.updatedAt) })}
+                </div>
+              </button>
+              <ul className="trip-days">
+                {item.days.map((d) => (
+                  <li key={d.dayNumber}>
+                    <button
+                      type="button"
+                      className="as-link"
+                      onClick={() => onSelect({ tripId: item.id, dayNumber: d.dayNumber })}
+                    >
+                      <DaySummary day={d} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="trip-card-actions">
+                <button type="button" className="btn small" onClick={() => onSelect({ tripId: item.id, dayNumber: null })}>
+                  {t('일정 보기')}
+                </button>
+                <button type="button" className="btn small ghost" disabled={item.days.length === 0} onClick={() => onPostTrip(item)}>
+                  {t('공유')}
+                </button>
+                <button
+                  type="button"
+                  className="btn small danger"
+                  onClick={async () => {
+                    const ok = shared
+                      ? await askConfirm(
+                          t('이 여행에서 나갈까요? 내 여행 목록에서 빠지고, 다시 들어오려면 초대를 받아야 해요.'),
+                          t('나가기'),
+                        )
+                      : await askConfirm(t('"{name}" 여행을 통째로 삭제할까요? ({n}일 일정)', { name: tripTitle(item), n: item.days.length }))
+                    if (ok) onDeleteTrip(item)
+                  }}
+                >
+                  {shared ? t('나가기') : t('여행 삭제')}
+                </button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      ))}
+      </div>
+      </div>
+    )}
+    {pageCount > 1 && (
+      <nav className="page-dots" aria-label={t('내 여행 페이지')}>
+        {Array.from({ length: pageCount }, (_, i) => (
+          <button
+            key={i}
+            type="button"
+            aria-label={t('{n}페이지', { n: i + 1 })}
+            aria-current={i === page ? 'page' : undefined}
+            onClick={() => goPage(i)}
+          />
+        ))}
+      </nav>
+    )}
+    <p className="hint">
+      {serverEnabled
+        ? t('저장한 일정은 계정에 보관되어 다른 기기에서 로그인해도 볼 수 있습니다.')
+        : t('저장한 일정은 지금 사용하는 브라우저에만 보관됩니다.')}
+    </p>
+    </>
+  )
+  const profileMode = section === 'all' && !!user && serverEnabled
+
   // 여행 목록
   return (
     <>
-      {section === 'all' && user && serverEnabled && (
-        <>
-          {/* 내 개인 페이지 (다른 사람에게 보이는 모습) */}
-          <button type="button" className="my-profile-link" onClick={() => onOpenPerson(user.nickname)}>
-            <UserIcon icon={user.icon} name={user.nickname} size="medium" />
-            <span className="my-profile-text">
-              <strong>{user.nickname}</strong>
-              <span className="hint">{t('내 페이지 보기')}</span>
-            </span>
-            <span className="my-profile-caret" aria-hidden="true">
-              {TabIcons.next}
-            </span>
-          </button>
-          <FollowingList userId={user.id} onOpen={onOpenPerson} />
-        </>
+      {profileMode && (
+        <ProfilePage
+          nickname={user.nickname}
+          user={user}
+          isBookmarked={isBookmarked}
+          onToggleBookmark={onToggleBookmark}
+          onRequireLogin={onLogin}
+          onMessage={onMessage}
+          onOpenProfile={onOpenPerson}
+          myTrips={tripList}
+          ownPosts={myPosts}
+          onNewPlan={onNewPlan}
+          tab={profileTab}
+          onTabChange={setProfileTab}
+          focusPost={focusPost}
+          onPostFocused={onPostFocused}
+        />
       )}
-      {section === 'all' && (
+      {section === 'all' && !profileMode && (
         <div className="wizard mypage my-trips">
           <div className="schedule-head">
             <h2 className="wizard-title">{t('내 여행')}</h2>
@@ -492,100 +552,7 @@ export default function MyPage({
             </button>
           </div>
 
-          {!loggedIn ? (
-            <p className="hint">
-              {t('로그인하면 저장한 여행을 볼 수 있습니다.')}{' '}
-              <button type="button" className="link-btn" onClick={onLogin}>
-                {t('로그인하기')}
-              </button>
-            </p>
-          ) : trips.length === 0 ? (
-            <p className="hint">
-              {t('아직 저장한 여행이 없습니다. 일정을 만든 뒤 결과 화면의 [저장] 버튼으로 1일차, 2일차처럼 저장할 수 있습니다.')}
-            </p>
-          ) : (
-            // 옆으로 끌거나 밀면 다음·이전 페이지 — 페이지들을 가로로 이어 붙여 옆 페이지가 바로 따라옴
-            <div ref={listRef} className="swipe-area trip-pages" style={{ height: listHeight }} {...swipe.handlers}>
-            <div ref={trackRef} className="swipe-track" style={swipe.trackStyle}>
-            {pages.map((pageTrips, i) => (
-            <ul key={i} className="trip-list" inert={i !== page}>
-              {pageTrips.map((item) => {
-                const c = findCountry(item.countryCode)
-                // 동행으로 초대받은 여행 — 지우는 대신 나가기
-                const shared = !!user && !!item.ownerId && item.ownerId !== user.id
-                return (
-                  <li key={item.id} className="trip-card">
-                    <button type="button" className="trip-card-main as-link" onClick={() => onSelect({ tripId: item.id, dayNumber: null })}>
-                      <div className="trip-card-title">
-                        {c?.flag} {tripTitle(item)}
-                      </div>
-                      <div className="hint">
-                        {shared && <span className="shared-badge">{t('함께하는 여행')}</span>}
-                        {t('{n}일 저장 · 마지막 수정 {date}', { n: item.days.length, date: formatDate(item.updatedAt) })}
-                      </div>
-                    </button>
-                    <ul className="trip-days">
-                      {item.days.map((d) => (
-                        <li key={d.dayNumber}>
-                          <button
-                            type="button"
-                            className="as-link"
-                            onClick={() => onSelect({ tripId: item.id, dayNumber: d.dayNumber })}
-                          >
-                            <DaySummary day={d} />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="trip-card-actions">
-                      <button type="button" className="btn small" onClick={() => onSelect({ tripId: item.id, dayNumber: null })}>
-                        {t('일정 보기')}
-                      </button>
-                      <button type="button" className="btn small ghost" disabled={item.days.length === 0} onClick={() => onPostTrip(item)}>
-                        {t('공유')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn small danger"
-                        onClick={async () => {
-                          const ok = shared
-                            ? await askConfirm(
-                                t('이 여행에서 나갈까요? 내 여행 목록에서 빠지고, 다시 들어오려면 초대를 받아야 해요.'),
-                                t('나가기'),
-                              )
-                            : await askConfirm(t('"{name}" 여행을 통째로 삭제할까요? ({n}일 일정)', { name: tripTitle(item), n: item.days.length }))
-                          if (ok) onDeleteTrip(item)
-                        }}
-                      >
-                        {shared ? t('나가기') : t('여행 삭제')}
-                      </button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-            ))}
-            </div>
-            </div>
-          )}
-          {pageCount > 1 && (
-            <nav className="page-dots" aria-label={t('내 여행 페이지')}>
-              {Array.from({ length: pageCount }, (_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-label={t('{n}페이지', { n: i + 1 })}
-                  aria-current={i === page ? 'page' : undefined}
-                  onClick={() => goPage(i)}
-                />
-              ))}
-            </nav>
-          )}
-          <p className="hint">
-            {serverEnabled
-              ? t('저장한 일정은 계정에 보관되어 다른 기기에서 로그인해도 볼 수 있습니다.')
-              : t('저장한 일정은 지금 사용하는 브라우저에만 보관됩니다.')}
-          </p>
+          {tripList}
         </div>
       )}
 
@@ -671,7 +638,7 @@ export default function MyPage({
       )}
 
       {/* 내가 커뮤니티에 올린 글 — 커뮤니티 화면과 같은 게시글 모습 그대로 */}
-      {section === 'all' && myPosts.posts.length > 0 && (
+      {section === 'all' && !profileMode && myPosts.posts.length > 0 && (
         <div className="feed mypage-posts">
           {postError && <p className="notice error-notice">{postError}</p>}
           {myPosts.posts.map((post) => (

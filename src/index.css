@@ -651,7 +651,7 @@ button, input, select { font: inherit; color: inherit; }
 .page-dots button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.6; }
 .page-dots button[aria-current]::before { width: 20px; border-radius: 4px; background: var(--accent); opacity: 1; }
 /* 내 여행 — 아래 올린 글(.feed)과 같은 폭 */
-.my-trips, .following-box { max-width: 470px; }
+.my-trips { max-width: 470px; }
 .mypage-posts { margin-top: 4px; }
 /* 옆으로 끌어서 넘기는 곳 — 위아래 스크롤만 브라우저에 맡기고, 끄는 동안 글자가 선택되지 않게 */
 .swipe-area { touch-action: pan-y; user-select: none; }
@@ -1769,22 +1769,6 @@ button.write-trip:hover { border-color: var(--strong); }
 .report-dialog textarea { resize: vertical; }
 .private-badge { white-space: nowrap; }
 .radio-inline { display: flex; gap: 16px; flex-wrap: wrap; }
-/* 마이페이지 [팔로잉] — 배경 없이, 제목은 헤더 [마이페이지]와 같은 크기 */
-.following-box { background: transparent; border: none; }
-.following-box .wizard-title { font-size: 14px; font-weight: 600; }
-.following-count { color: var(--muted); }
-/* 2칸으로 4줄(8명)까지 보이고 나머지는 스크롤 (한 줄 = 28px). 기본 스크롤바는 숨기고 반투명 원(.following-dot)으로 위치 표시 */
-.following-scroll { position: relative; }
-.following-list { list-style: none; margin: 0; padding: 0; max-height: calc(28px * 4); overflow-y: auto; scrollbar-width: none;
-  display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 28px; column-gap: 16px; padding-right: 16px; } /* 2칸 × 4줄, 오른쪽은 원 자리 */
-.following-list .person-list-item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.following-list::-webkit-scrollbar { display: none; }
-.following-list .person-list-item { height: 28px; padding-top: 0; padding-bottom: 0; font-size: 14px; font-weight: 600; } /* 제목 [팔로잉]과 같은 글씨 */
-.following-dot {
-  position: absolute; right: 2px; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--text); opacity: 0.25; pointer-events: none;
-  top: calc(var(--pos) * (100% - 10px));
-}
 .shared-badge { margin-right: 6px; color: var(--accent); font-weight: 600; }
 .companion-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .companion-list li { display: flex; align-items: center; gap: 8px; }
@@ -1792,11 +1776,6 @@ button.write-trip:hover { border-color: var(--strong); }
 .companion-remove { margin-left: auto; }
 .companion-invite { display: flex; gap: 8px; }
 .companion-invite .text-input { flex: 1; }
-.person-head { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
-.person-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.person-name { font-size: 15px; margin-right: 4px; }
-.person-count { font-size: 13px; color: var(--muted); }
-.person-row .btn.small { margin-left: auto; }
 .person-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
 .person-list-item { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: none; padding: 6px 4px; font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
 .person-list-item:hover { background: var(--subtle-bg); }
@@ -1837,7 +1816,8 @@ span.post-tag { color: inherit; }
 .btn.ghost:not(:disabled):hover { background: var(--subtle-bg); border-color: transparent; color: var(--text); }
 .btn.danger { border-color: transparent; background: none; }
 .btn.danger:not(:disabled):hover { background: var(--error-soft); border-color: transparent; }
-.chip { min-height: 28px; padding: 0 12px; font-size: 13px; color: var(--subtle-text); }
+/* 버튼이 아닌 꼬리표(span)도 글자가 가운데 오게 */
+.chip { min-height: 28px; padding: 0 12px; font-size: 13px; color: var(--subtle-text); display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 .chip.active { font-weight: 600; }
 
 /* 카드: 테두리는 옅게, 아주 얕은 그림자 (어두운 화면은 그림자 없음) */
@@ -1920,10 +1900,6 @@ span.post-tag { color: inherit; }
 .profile-stats span { font-size: 12px; color: var(--muted); }
 .profile-name { font-weight: 700; font-size: 15px; }
 .profile-bio { margin-top: 4px; font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
-.profile-bio-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.profile-bio-edit textarea { width: 100%; resize: vertical; font: inherit; font-size: 14px; line-height: 1.5; }
-.profile-bio-actions { display: flex; align-items: center; gap: 6px; }
-.profile-bio-actions .hint { margin-right: auto; font-variant-numeric: tabular-nums; }
 .profile-countries { display: flex; gap: 6px; flex-wrap: wrap; }
 .profile-countries .chip { cursor: default; }
 .profile-actions { display: flex; gap: 6px; }
@@ -1962,10 +1938,11 @@ span.post-tag { color: inherit; }
 .dm-msg:not(.mine) { position: relative; padding-left: 30px; }
 .dm-msg-icon { position: absolute; left: 0; top: 0; }
 
-/* 마이페이지 맨 위 [내 페이지 보기] */
-.my-profile-link { width: 100%; max-width: 470px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); border-radius: 12px; background: var(--panel); font: inherit; color: inherit; text-align: left; cursor: pointer; box-shadow: 0 1px 2px rgb(0 0 0 / 0.04); }
-.my-profile-link:hover { border-color: var(--border-strong); }
-.my-profile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.my-profile-text .hint { font-size: 12px; }
-.my-profile-caret { display: flex; color: var(--muted); }
-.my-profile-caret svg { width: 18px; height: 18px; }
+
+/* 마이페이지 = 내 페이지: [내 여행] 탭 안의 여행 목록 */
+.profile-trips { display: flex; flex-direction: column; gap: 12px; }
+.profile-trips .trip-pages { margin: 0 -4px; padding: 0 4px; }
+/* 계정 설정 [소개] */
+.bio-settings textarea { width: 100%; resize: vertical; font: inherit; font-size: 14px; line-height: 1.5; }
+.bio-actions { display: flex; align-items: center; gap: 8px; }
+.bio-actions .hint { flex: 1; font-variant-numeric: tabular-nums; }

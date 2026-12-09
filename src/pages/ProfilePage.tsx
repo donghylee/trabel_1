@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { findCountry, tripTitle } from '../data/catalog'
 import { t } from '../i18n'
-import { MAX_BIO_LENGTH, updateBio, type SessionUser } from '../lib/auth'
+import type { SessionUser } from '../lib/auth'
 import { findProfile, followStats, listFollows, setFollow, type FollowStats } from '../lib/follows'
 import { askReport, confirmBlock, unblock, useBlocked } from '../lib/moderation'
 import { fetchServerPosts, fetchTogetherPosts } from '../lib/posts'
 import { serverEnabled } from '../services/supabase'
-import type { DmUser, FeedPost, SavedTrip } from '../types'
+import type { DmUser, FeedPost, PostVisibility, SavedTrip } from '../types'
 import { TabIcons } from '../components/TabIcons'
 import { UserIcon } from '../components/UserIcon'
 import ShareDialog from '../components/ShareDialog'
 import { MoreMenu, PostCard } from './CommunityPage'
+import { askConfirm } from '../lib/confirm'
 
 type Props = {
   nickname: string
@@ -21,13 +22,28 @@ type Props = {
   onMessage: (person: DmUser) => void
   /** 다른 사람의 개인 페이지로 (팔로워 목록·글 속 닉네임) */
   onOpenProfile: (nickname: string) => void
-  /** [닉네임·아이콘] — 계정 설정 화면으로 */
-  onOpenAccount: () => void
-  onBack: () => void
+  /** 없으면 [←] 없음 (마이페이지) */
+  onBack?: () => void
+  // ↓ 마이페이지(내 페이지)에서만
+  /** [내 여행] 탭 내용 — 있으면 탭이 셋 */
+  myTrips?: ReactNode
+  /** 내가 올린 글 (MyPage의 usePosts) — 있으면 따로 받지 않고, 글 상세에서 삭제·공개 범위 바꾸기 */
+  ownPosts?: {
+    posts: FeedPost[]
+    loading: boolean
+    remove: (postId: string) => Promise<unknown>
+    changeVisibility: (postId: string, next: PostVisibility) => Promise<unknown>
+  }
+  onNewPlan?: () => void
+  /** 고른 탭 — 마이페이지는 여행을 열었다 돌아와도 같은 탭이게 바깥에서 들고 있음 */
+  tab?: ProfileTab
+  onTabChange?: (tab: ProfileTab) => void
+  /** 알림으로 온 내 글 — 받아 오면 바로 엶 */
+  focusPost?: string | null
+  onPostFocused?: () => void
 }
 
-/** 개인 페이지 링크 (/?u=닉네임 — App의 screenOfUrl이 읽음) */
-const profileUrl = (nickname: string) => `${window.location.origin}/?u=${encodeURIComponent(nickname)}`
+export type ProfileTab = 'posts' | 'together' | 'trips'
 
 /** 개인 페이지 — 프로필·팔로워·소개·다녀온 나라, 올린 글과 [함께한 여행]을 바둑판으로 */
 export default function ProfilePage({
@@ -38,20 +54,28 @@ export default function ProfilePage({
   onRequireLogin,
   onMessage,
   onOpenProfile,
-  onOpenAccount,
   onBack,
+  myTrips,
+  ownPosts,
+  onNewPlan,
+  tab: tabProp,
+  onTabChange,
+  focusPost,
+  onPostFocused,
 }: Props) {
   const me = user?.id
   // undefined: 찾는 중, null: 없는 사람
   const [person, setPerson] = useState<DmUser | null | undefined>(undefined)
   const [stats, setStats] = useState<FollowStats | null>(null)
-  const [posts, setPosts] = useState<FeedPost[] | null>(null)
+  const [fetched, setFetched] = useState<FeedPost[] | null>(null)
+  const posts = ownPosts ? (ownPosts.loading ? null : ownPosts.posts) : fetched
   const [together, setTogether] = useState<FeedPost[] | null>(null)
-  const [tab, setTab] = useState<'posts' | 'together'>('posts')
+  const [ownTab, setOwnTab] = useState<ProfileTab>('posts')
+  const tab = tabProp ?? ownTab
+  const setTab = onTabChange ?? setOwnTab
   const [list, setList] = useState<{ kind: 'followers' | 'following'; users: DmUser[] | null } | null>(null)
   const [opened, setOpened] = useState<FeedPost | null>(null)
   const [sharing, setSharing] = useState<SavedTrip | null>(null)
-  const [bioDraft, setBioDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const blocked = useBlocked(me)
@@ -63,15 +87,25 @@ export default function ProfilePage({
       if (cancelled) return
       setPerson(found)
       if (!found) return
-      const [s, p] = await Promise.all([followStats(found.id, me), fetchServerPosts(found.id)])
+      const [s, p] = await Promise.all([followStats(found.id, me), ownPosts ? null : fetchServerPosts(found.id)])
       if (cancelled) return
       setStats(s)
-      setPosts(p ?? [])
+      setFetched(p ?? [])
     })
     return () => {
       cancelled = true
     }
-  }, [nickname, me])
+    // ownPosts는 있고 없고만 봄 (글 목록이 바뀔 때마다 프로필을 다시 받지 않게)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nickname, me, !!ownPosts])
+
+  // 알림으로 온 내 글 — 목록을 받아 오면 그 글을 엶
+  useEffect(() => {
+    const post = focusPost ? posts?.find((p) => p.id === focusPost) : undefined
+    if (!post) return
+    setOpened(post)
+    onPostFocused?.()
+  }, [focusPost, posts, onPostFocused])
 
   // [함께한 여행]은 탭을 처음 열 때 받아 옴
   const personId = person?.id
@@ -128,26 +162,6 @@ export default function ProfilePage({
     setList((prev) => (prev?.kind === kind ? { kind, users: users ?? [] } : prev))
   }
 
-  async function saveBio() {
-    if (!user || bioDraft === null) return
-    setBusy(true)
-    const next = await updateBio(user, bioDraft)
-    setBusy(false)
-    if (!next) return setNotice({ ok: false, text: t('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.') })
-    setPerson({ ...found, bio: bioDraft.trim().slice(0, MAX_BIO_LENGTH) })
-    setBioDraft(null)
-  }
-
-  async function shareProfile() {
-    const url = profileUrl(found.nickname)
-    try {
-      await navigator.clipboard.writeText(url)
-      setNotice({ ok: true, text: t('개인 페이지 링크를 복사했습니다.') })
-    } catch {
-      // 복사가 막힌 브라우저 — 주소를 보여 주어 직접 복사하게
-      setNotice({ ok: false, text: url })
-    }
-  }
 
   // 바둑판에서 누른 글 — 커뮤니티 글 모양으로
   if (opened) {
@@ -172,7 +186,25 @@ export default function ProfilePage({
               ? () => onMessage({ id: opened.author.id!, nickname: opened.author.nickname, icon: opened.author.icon })
               : undefined
           }
+          onDelete={
+            ownPosts && opened.author.id === me
+              ? async () => {
+                  if (!(await askConfirm(t('이 글을 삭제할까요?')))) return
+                  if (await ownPosts.remove(opened.id)) setOpened(null)
+                  else setNotice({ ok: false, text: t('글을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.') })
+                }
+              : undefined
+          }
+          onChangeVisibility={
+            ownPosts && opened.author.id === me
+              ? async (next) => {
+                  if (await ownPosts.changeVisibility(opened.id, next)) setOpened({ ...opened, visibility: next === 'private' ? 'private' : undefined })
+                  else setNotice({ ok: false, text: t('잠시 후 다시 시도해 주세요.') })
+                }
+              : undefined
+          }
         />
+        {notice && <p className={`notice ${notice.ok ? 'success' : 'error-notice'}`}>{notice.text}</p>}
         {sharing && (
           <ShareDialog
             trip={sharing}
@@ -191,9 +223,11 @@ export default function ProfilePage({
   return (
     <div className="wizard profile-page">
       <div className="profile-top">
-        <button type="button" className="icon-btn" onClick={onBack} aria-label={t('뒤로')}>
-          {TabIcons.back}
-        </button>
+        {onBack && (
+          <button type="button" className="icon-btn" onClick={onBack} aria-label={t('뒤로')}>
+            {TabIcons.back}
+          </button>
+        )}
         <strong className="profile-top-name">{found.nickname}</strong>
         {!isMe && user && (
           <MoreMenu
@@ -238,33 +272,10 @@ export default function ProfilePage({
         </div>
         <div>
           <div className="profile-name">{found.nickname}</div>
-          {bioDraft !== null ? (
-            <div className="profile-bio-edit">
-              <textarea
-                className="text-input"
-                value={bioDraft}
-                maxLength={MAX_BIO_LENGTH}
-                rows={3}
-                placeholder={t('나를 소개해 보세요. (150자까지)')}
-                onChange={(e) => setBioDraft(e.target.value)}
-                autoFocus
-              />
-              <div className="profile-bio-actions">
-                <span className="hint">
-                  {bioDraft.length}/{MAX_BIO_LENGTH}
-                </span>
-                <button type="button" className="btn small" onClick={() => setBioDraft(null)}>
-                  {t('취소')}
-                </button>
-                <button type="button" className="btn small primary" disabled={busy} onClick={saveBio}>
-                  {t('저장')}
-                </button>
-              </div>
-            </div>
-          ) : found.bio ? (
+          {found.bio ? (
             <p className="profile-bio">{found.bio}</p>
           ) : (
-            isMe && <p className="profile-bio hint">{t('소개를 아직 쓰지 않았어요.')}</p>
+            isMe && <p className="profile-bio hint">{t('소개를 아직 쓰지 않았어요. 계정 설정에서 쓸 수 있어요.')}</p>
           )}
         </div>
         {countryCounts.length > 0 && !isBlocked && (
@@ -277,16 +288,10 @@ export default function ProfilePage({
           </div>
         )}
         {isMe ? (
-          bioDraft === null && (
+          onNewPlan && (
             <div className="profile-actions">
-              <button type="button" className="btn" onClick={() => setBioDraft(found.bio ?? '')}>
-                {t('소개 편집')}
-              </button>
-              <button type="button" className="btn" onClick={onOpenAccount}>
-                {t('닉네임·아이콘')}
-              </button>
-              <button type="button" className="btn" onClick={shareProfile}>
-                {t('프로필 공유')}
+              <button type="button" className="btn primary" onClick={onNewPlan}>
+                {t('+ 새 여행 계획')}
               </button>
             </div>
           )
@@ -347,8 +352,15 @@ export default function ProfilePage({
             >
               {t('함께한 여행')}
             </button>
+            {myTrips && (
+              <button type="button" role="tab" aria-selected={tab === 'trips'} className={tab === 'trips' ? 'active' : ''} onClick={() => setTab('trips')}>
+                {t('내 여행')}
+              </button>
+            )}
           </div>
-          {shown === null ? (
+          {tab === 'trips' && myTrips ? (
+            <div className="profile-trips">{myTrips}</div>
+          ) : shown === null ? (
             <p className="hint">{t('불러오는 중…')}</p>
           ) : shown.length === 0 ? (
             <p className="hint profile-empty">
