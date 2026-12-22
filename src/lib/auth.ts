@@ -256,7 +256,9 @@ export async function socialLogIn(provider: SocialProvider): Promise<string | nu
     )
     return null
   }
-  const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } })
+  // 카카오는 브라우저에 카카오 로그인이 남아 있고 이미 연결한 적이 있으면 아무것도 묻지 않고 바로 돌아옴 → 구글처럼 계정 고르는 화면을 띄움
+  const queryParams: Record<string, string> | undefined = provider === 'kakao' ? { prompt: 'select_account' } : undefined
+  const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin, queryParams } })
   return error ? t('로그인 화면을 열지 못했습니다. 잠시 후 다시 시도해 주세요.') : null
 }
 
