@@ -1984,3 +1984,7 @@ span.post-tag { color: inherit; }
 .icon-btn.chip-search svg { width: 20px; height: 20px; }
 .icon-btn.chip-search.active { background: var(--subtle-bg); color: var(--text); }
 .chip-write.btn { margin-left: 4px; }
+/* 소셜 로그인 버튼: 올렸을 때 하얗게 바뀌지 않고 각 회사 색에서 살짝만 진하게 */
+.btn.social-btn.google:not(:disabled):hover { background: #f1f3f4; border-color: #747775; }
+.btn.social-btn.kakao:not(:disabled):hover { background: color-mix(in srgb, #fee500 92%, #000); border-color: color-mix(in srgb, #fee500 92%, #000); }
+.btn.social-btn.naver:not(:disabled):hover { background: color-mix(in srgb, #03c75a 90%, #000); border-color: color-mix(in srgb, #03c75a 90%, #000); }
