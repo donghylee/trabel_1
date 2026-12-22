@@ -19,6 +19,10 @@ npm run i18n:check # 한국어 문구에 영어 번역이 빠지지 않았는지
 
 키 설정은 `.env.example`을 `.env.local`로 복사해서 채웁니다. 자세한 내용은 [docs/API_KEYS.md](docs/API_KEYS.md)에 있습니다.
 
+## 자동 검사·배포
+
+PR을 올리거나 `main`에 합치면 GitHub Actions([ci.yml](.github/workflows/ci.yml))가 코드 검사·계산 확인·빌드를 돌립니다. `main`은 Vercel이 자동으로 배포하고, 배포가 끝나면 실제 사이트가 열리는지까지 확인합니다.
+
 ## 폴더 안내
 
 ```

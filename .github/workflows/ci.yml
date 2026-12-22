@@ -1,0 +1,77 @@
+name: CI/CD
+
+# 검사: PR을 올리거나 main에 합칠 때마다
+# 배포: Vercel이 main을 자동으로 배포 — 여기서는 배포가 끝나 실제 사이트가 열리는지만 확인
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  statuses: read
+
+# 같은 브랜치에 새로 올리면 앞의 실행은 멈춤
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 검사·빌드
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # 하나가 실패해도 나머지 결과까지 한 번에 보이게
+      - name: 코드 검사 (ESLint)
+        run: npm run lint
+      - name: 영어 번역 빠짐 확인
+        if: ${{ !cancelled() }}
+        run: npm run i18n:check
+      - name: 식사 자리 계산 확인
+        if: ${{ !cancelled() }}
+        run: npm run schedule:check
+      - name: 방문 팁 계산 확인
+        if: ${{ !cancelled() }}
+        run: npm run tips:check
+      - name: 알림 시각 계산 확인
+        if: ${{ !cancelled() }}
+        run: npm run reminders:check
+      - name: 타입 검사·빌드
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+  deploy:
+    name: 배포 확인
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Vercel 배포 기다리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 40); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '.statuses[] | select(.context == "Vercel").state')
+            echo "Vercel: ${state:-아직 시작 전}"
+            case "$state" in
+              success) exit 0 ;;
+              failure | error) echo '::error::Vercel 배포가 실패했습니다'; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo '::error::10분 안에 배포가 끝나지 않았습니다'
+          exit 1
+      - name: 실제 사이트 확인
+        run: |
+          html=$(curl -fsS --retry 5 --retry-all-errors https://trabel-1.vercel.app/)
+          js=$(grep -oE '/assets/index-[^"]+\.js' <<< "$html" | head -1)
+          test -n "$js"
+          curl -fsS --retry 5 --retry-all-errors -o /dev/null -w '%{http_code} %{content_type}\n' "https://trabel-1.vercel.app$js" | tee /dev/stderr | grep -q javascript
