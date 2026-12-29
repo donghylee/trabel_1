@@ -33,8 +33,10 @@ export default defineConfig({
         // 앱 화면 파일은 미리 받아 두어 빠르게 열림
         globPatterns: ['**/*.{js,css,html,png,jpg,svg,ico}'],
         // config.js는 API 키 설정(Docker에서 컨테이너를 켤 때 만듦) — 옛 값이 남지 않게 캐시하지 않음
-        globIgnores: ['config.js'],
-        navigateFallbackDenylist: [/^\/config\.js$/],
+        // og-image.png는 링크를 공유할 때만 쓰여 미리 받을 필요 없음
+        globIgnores: ['config.js', 'og-image.png'],
+        // 앱 화면 대신 파일 그대로 열려야 하는 주소
+        navigateFallbackDenylist: [/^\/(config\.js|robots\.txt|sitemap\.xml)$/],
         // 앱 코드 파일이 2MB를 넘어도 미리 받기
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,

@@ -39,19 +39,18 @@ export default function WelcomeNotice() {
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="welcome-title" className="wizard-title">
-          {t('안내')}
+          {t('PLAN:J에 오신 것을 환영합니다')}
         </h2>
         <p className="welcome-text">
-          {t('현재 제작중에 있는 페이지 입니다.')}
+          {t('가고 싶은 곳을 고르면 동선과 시간표를 짜 드립니다.')}
           <br />
-          {t('추가로 기능은 계속해서 추가 될 예정입니다.')}
-          <br />
-          {t('더 추가 되었으면 하는 기능이 있을 경우에는')}
-          <br />
-          {t('카카오톡으로 연락 주시면 답변 드리겠습니다.')}
+          {t('로그인하지 않아도 일정을 만들어 볼 수 있습니다.')}
           <br />
           <br />
-          {t('구글 로그인의 경우 브랜드 인증이 어려워 앱 이름 대신에 다른 이름이 출력되는 현상이 있습니다.')}
+          {t('기능을 계속 더하고 있습니다. 필요한 기능이 있으면 카카오톡으로 알려 주세요.')}
+          <br />
+          <br />
+          {t('구글로 로그인할 때 앱 이름 대신 다른 이름이 보일 수 있습니다.')}
         </p>
         <label className="welcome-hide">
           <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />

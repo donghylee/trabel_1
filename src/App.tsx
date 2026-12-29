@@ -508,6 +508,8 @@ export default function App() {
 
   return (
     <div className="app">
+      {/* 화면에는 로고가 보이므로 검색 엔진과 화면 낭독기만 읽는 페이지 제목 */}
+      <h1 className="sr-only">{t('PLAN:J 여행 플래너 - 동선과 시간표를 짜 주는 여행 일정 서비스')}</h1>
       <header className="app-header">
         <div className={`app-header-inner ${wide ? 'wide' : ''}`}>
           {/* 로고를 누르면 메인(일정 만들기) 화면으로 */}
