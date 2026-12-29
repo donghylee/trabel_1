@@ -63,6 +63,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 h1, h2, p { margin: 0; }
+/* 눈에는 안 보이고 검색 엔진·화면 낭독기만 읽는 글 */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 button, input, select { font: inherit; color: inherit; }
 
 .app { min-height: 100vh; display: flex; flex-direction: column; }
@@ -1178,7 +1180,7 @@ body:has(.drag-ghost) { cursor: grabbing; }
 
 /* 첫 방문 안내 */
 .welcome-dialog { max-width: 420px; }
-.welcome-text { font-size: 15px; line-height: 1.7; }
+.welcome-text { font-size: 15px; line-height: 1.7; word-break: keep-all; }
 .welcome-hide { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); cursor: pointer; }
 .welcome-hide input { width: 16px; height: 16px; accent-color: var(--strong); }
 .welcome-actions { display: flex; justify-content: flex-end; }
